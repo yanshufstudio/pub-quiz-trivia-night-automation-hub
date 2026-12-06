@@ -16,6 +16,7 @@ import {
   isAnthropicCreditExhausted,
   CREDIT_EXHAUSTED_LOG,
 } from "@/lib/anthropic";
+import { sendAlertEmail } from "@/lib/alert-email";
 import {
   canGenerate,
   effectivePlan,
@@ -483,6 +484,10 @@ export async function POST(req: NextRequest) {
         `${CREDIT_EXHAUSTED_LOG}: the Anthropic account cannot be charged, so no pack can be ` +
           `generated until it is topped up. Retrying will not help.`,
         err
+      );
+      await sendAlertEmail(
+        "Anthropic credit exhausted",
+        "Pack generation is paused: the Anthropic account cannot be charged. Top it up or check auto-reload."
       );
     } else if (err instanceof ModelDeclinedError) {
       console.warn("Quiz pack brief declined by the model:", err.reason || err.detail || "(no reason given)");
