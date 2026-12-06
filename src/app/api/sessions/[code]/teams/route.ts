@@ -56,3 +56,27 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ cod
   forgetDisplay(session.code);
   return NextResponse.json({ team: { id: team.id, name: team.name, isPaper: true } }, { status: 201 });
 }
+
+const removeTeamSchema = z.object({ hostToken: z.string().min(1), teamId: z.string().min(1) });
+
+/**
+ * The host removes a team, e.g. a prankster's junk name. Any team, answers or
+ * not: its answers and round totals go with it (cascade). Not once the game has
+ * ended, when the board is final. The removed phone's next poll gets 401.
+ */
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ code: string }> }) {
+  const { code } = await params;
+  const checked = await hostSessionRequest(req, code, removeTeamSchema);
+  if (!checked.ok) return checked.response;
+  const { session, body } = checked;
+
+  if (session.status === SESSION_STATUS.ENDED) {
+    return NextResponse.json(apiError("quizEnded"), { status: 409 });
+  }
+  const { count } = await db.team.deleteMany({ where: { id: body.teamId, sessionId: session.id } });
+  if (count === 0) {
+    return NextResponse.json(apiError("teamNotFound"), { status: 404 });
+  }
+  forgetDisplay(session.code);
+  return NextResponse.json({ removed: true });
+}

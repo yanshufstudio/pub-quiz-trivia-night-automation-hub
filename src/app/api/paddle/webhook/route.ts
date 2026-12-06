@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sendAlertEmail } from "@/lib/alert-email";
 import { EventName, Paddle, type EventEntity } from "@paddle/paddle-node-sdk";
 import { webhookSecret } from "@/lib/paddle/config";
 import { applySubscriptionEvent } from "@/lib/paddle/apply-subscription";
@@ -129,6 +130,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true, result });
   } catch (err) {
     console.error("paddle webhook: processing failed", err);
+    await sendAlertEmail("Paddle webhook failed", "A Paddle webhook could not be processed and answered 500; Paddle will retry it.");
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }

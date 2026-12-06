@@ -390,7 +390,9 @@ describe("round host desk", () => {
     press("Add paper team");
     const adding = readable(container);
     press("Menu");
-    expect([empty, lobby, adding, readable(container)].join("\n---\n")).toMatchSnapshot();
+    const menu = readable(container);
+    fireEvent.click(screen.getAllByRole("button", { name: "Remove Quizzly Bears" })[0]);
+    expect([empty, lobby, adding, menu, readable(container)].join("\n---\n")).toMatchSnapshot();
   });
 
   it("open round: question, countdown choices, asked so far, close confirmation", async () => {

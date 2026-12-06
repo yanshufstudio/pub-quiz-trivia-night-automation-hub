@@ -96,6 +96,9 @@ export function RoundHostDesk({
     });
   }
 
+  const addPaper = (name: string) => send(`/api/sessions/${code}/teams`, "POST", { name });
+  const removeTeam = (teamId: string) => send(`/api/sessions/${code}/teams`, "DELETE", { teamId });
+
   const current = state.questions[state.askedCount - 1] ?? null;
 
   let primary: { label: string; onPress: () => void; disabled?: boolean } | null = null;
@@ -177,14 +180,21 @@ export function RoundHostDesk({
               void advance("end");
             }}
             onTvMode={(showAll) => void advance("set_tv_mode", { showAll })}
-            onAddPaper={(name) => send(`/api/sessions/${code}/teams`, "POST", { name })}
+            onAddPaper={addPaper}
+            onRemoveTeam={removeTeam}
             languages={languages}
             onLanguage={onLanguage}
           />
         ) : null}
 
         {state.status === "LOBBY" ? (
-          <Lobby code={code} state={state} busy={busy} onAddPaper={(name) => send(`/api/sessions/${code}/teams`, "POST", { name })} />
+          <Lobby
+            code={code}
+            state={state}
+            busy={busy}
+            onAddPaper={addPaper}
+            onRemoveTeam={removeTeam}
+          />
         ) : null}
 
         {state.status === "ROUND_OPEN" ? (
@@ -457,11 +467,13 @@ function Lobby({
   state,
   busy,
   onAddPaper,
+  onRemoveTeam,
 }: {
   code: string;
   state: RoundHostState;
   busy: boolean;
   onAddPaper: (name: string) => Promise<void>;
+  onRemoveTeam: (teamId: string) => Promise<void>;
 }) {
   const t = useT();
   return (
@@ -482,7 +494,7 @@ function Lobby({
       <div className="mt-6">
         <AddPaperTeam heading={t("desk.teamsCount", { count: state.teams.length })} busy={busy} onAddPaper={onAddPaper} />
       </div>
-      <TeamList state={state} />
+      <TeamList state={state} busy={busy} onRemove={onRemoveTeam} />
     </section>
   );
 }
@@ -542,22 +554,61 @@ function AddPaperTeam({
   );
 }
 
-function TeamList({ state }: { state: RoundHostState }) {
+/** Remove sits behind a second press: the team's answers and points go too. */
+function TeamList({
+  state,
+  busy,
+  onRemove,
+}: {
+  state: RoundHostState;
+  busy: boolean;
+  onRemove: (teamId: string) => Promise<void>;
+}) {
   const t = useT();
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   if (state.teams.length === 0) return <p className="mt-3 text-sm text-stage-muted">{t("desk.noTeams")}</p>;
   return (
-    <ul className="mt-3 space-y-2">
-      {state.teams.map((team) => (
-        <li key={team.id} className="flex items-center justify-between gap-3 rounded-lg bg-white/5 px-3 py-2.5">
-          <span dir="auto" className="min-w-0 truncate">
-            {team.name}
-          </span>
-          {team.isPaper ? (
-            <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-xs text-stage-muted">{t("desk.paper")}</span>
-          ) : null}
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="mt-3 space-y-2">
+        {state.teams.map((team) => (
+          <li key={team.id} className="flex items-center justify-between gap-3 rounded-lg bg-white/5 px-3 py-2.5">
+            <span dir="auto" className="min-w-0 truncate">
+              {team.name}
+            </span>
+            <span className="flex shrink-0 items-center gap-2">
+              {team.isPaper ? (
+                <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs text-stage-muted">{t("desk.paper")}</span>
+              ) : null}
+              <button
+                type="button"
+                disabled={busy}
+                aria-label={t("desk.removeTeamLabel", { team: team.name })}
+                onClick={() => setRemoving({ id: team.id, name: team.name })}
+                className="min-h-10 rounded-lg px-3 text-sm text-stage-muted underline disabled:opacity-40"
+              >
+                {t("desk.removeTeam")}
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {removing && state.teams.some((team) => team.id === removing.id) ? (
+        <div className="mt-3">
+          <ConfirmPanel
+            title={t("desk.removeTitle", { team: removing.name })}
+            body={t("desk.removeBody")}
+            confirmLabel={t("desk.removeYes")}
+            keepLabel={t("desk.removeKeep")}
+            busy={busy}
+            onConfirm={() => {
+              setRemoving(null);
+              void onRemove(removing.id);
+            }}
+            onKeep={() => setRemoving(null)}
+          />
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -773,6 +824,7 @@ function DeskMenu({
   onEndConfirmed,
   onTvMode,
   onAddPaper,
+  onRemoveTeam,
   languages,
   onLanguage,
 }: {
@@ -785,6 +837,7 @@ function DeskMenu({
   onEndConfirmed: () => void;
   onTvMode: (showAll: boolean) => void;
   onAddPaper: (name: string) => Promise<void>;
+  onRemoveTeam: (teamId: string) => Promise<void>;
   languages: Language[];
   onLanguage: (lang: Language) => void;
 }) {
@@ -840,7 +893,7 @@ function DeskMenu({
         <div>
           <AddPaperTeam heading={t("desk.teamsCount", { count: state.teams.length })} busy={busy} onAddPaper={onAddPaper} />
           <p className="mt-2 text-sm text-stage-muted">{t("desk.lateTable")}</p>
-          <TeamList state={state} />
+          <TeamList state={state} busy={busy} onRemove={onRemoveTeam} />
         </div>
       ) : null}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 
 /**
  * A deliberate second press for an action the room cannot take back — closing
@@ -33,6 +33,7 @@ export function ConfirmPanel({
   onKeep: () => void;
   busy?: boolean;
 }) {
+  const titleId = useId();
   const armed = useRef(false);
   const keepRef = useRef<HTMLButtonElement>(null);
 
@@ -47,8 +48,8 @@ export function ConfirmPanel({
   }
 
   return (
-    <div role="group" aria-labelledby="confirm-title" className="rounded-2xl border border-white/15 bg-stage-deep p-4">
-      <h3 id="confirm-title" className="font-semibold text-stage-fg">
+    <div role="group" aria-labelledby={titleId} className="rounded-2xl border border-white/15 bg-stage-deep p-4">
+      <h3 id={titleId} className="font-semibold text-stage-fg">
         {title}
       </h3>
       <p className="mt-1 text-sm text-stage-muted">{body}</p>

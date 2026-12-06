@@ -16,6 +16,7 @@ import {
   isAnthropicCreditExhausted,
   CREDIT_EXHAUSTED_LOG,
 } from "@/lib/anthropic";
+import { sendAlertEmail } from "@/lib/alert-email";
 import {
   canGenerate,
   effectivePlan,
@@ -484,6 +485,10 @@ export async function POST(req: NextRequest) {
           `generated until it is topped up. Retrying will not help.`,
         err
       );
+      await sendAlertEmail(
+        "Anthropic credit exhausted",
+        "Pack generation is paused: the Anthropic account cannot be charged. Top it up or check auto-reload."
+      );
     } else if (err instanceof ModelDeclinedError) {
       console.warn("Quiz pack brief declined by the model:", err.reason || err.detail || "(no reason given)");
     } else {
@@ -511,6 +516,12 @@ export async function POST(req: NextRequest) {
     maxDuration * 1000 - (Date.now() - startedAt) - SAVE_MARGIN_MS
   );
   logGeneration(generated, reviewed);
+  if (reviewed.failure === "credit_exhausted") {
+    await sendAlertEmail(
+      "Anthropic credit exhausted",
+      "Packs are being saved unchecked: the Anthropic account ran out of credit during the accuracy review. Top it up or check auto-reload."
+    );
+  }
 
   let pack;
   try {
