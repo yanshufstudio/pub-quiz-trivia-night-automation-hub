@@ -406,7 +406,11 @@ Open TV display
 Teams (2)
 Add paper team
 Quizzly Bears
+[aria-label] Remove Quizzly Bears
+Remove
 Paper TigersPaper
+[aria-label] Remove Paper Tigers
+Remove
 Start quiz
 ---
 Host desk
@@ -425,7 +429,11 @@ Add paper team
 [aria-label] Paper team name
 Add
 Quizzly Bears
+[aria-label] Remove Quizzly Bears
+Remove
 Paper TigersPaper
+[aria-label] Remove Paper Tigers
+Remove
 Start quiz
 ---
 Host desk
@@ -460,7 +468,54 @@ Add paper team
 [aria-label] Paper team name
 Add
 Quizzly Bears
+[aria-label] Remove Quizzly Bears
+Remove
 Paper TigersPaper
+[aria-label] Remove Paper Tigers
+Remove
+Start quiz
+---
+Host desk
+Friday Quiz
+Team code
+ABCDE
+Menu
+The game moved on. Refresh and try again.
+TV display
+What the room should see, and nothing more: no answers until you reveal them.
+Open TV display
+http://localhost:3000/tv/ABCDE
+Copy
+On a laptop, use Extend, not Mirror. Cast a tab, not your screen, or the room will see the answers.
+TV shows
+[aria-label] TV shows
+Current question
+All questions so far
+Host link
+http://localhost:3000/host/ABCDE
+Copy
+Keep this link to reopen the host desk on another device.
+Finished early? Ending the game unlocks the pack for editing.
+End game
+Waiting for teams
+Teams join on their phones with the code. Tables playing on paper: add them by name.
+[aria-label] Scan to join
+Scan to joinhttp://localhost:3000/play?code=ABCDE
+Open TV display
+Teams (2)
+Add paper team
+[aria-label] Paper team name
+Add
+Quizzly Bears
+[aria-label] Remove Quizzly Bears
+Remove
+Paper TigersPaper
+[aria-label] Remove Paper Tigers
+Remove
+Remove Quizzly Bears?
+Their answers and points go too. They can join again with the code.
+Yes, remove
+Keep them
 Start quiz"
 `;
 
@@ -537,7 +592,11 @@ Teams (2)
 Add paper team
 A table added now scores 0 for rounds already closed.
 Quizzly Bears
+[aria-label] Remove Quizzly Bears
+Remove
 Paper TigersPaper
+[aria-label] Remove Paper Tigers
+Remove
 Host link
 http://localhost:3000/host/ABCDE
 Copy
@@ -611,7 +670,11 @@ Teams (2)
 Add paper team
 A table added now scores 0 for rounds already closed.
 Quizzly Bears
+[aria-label] Remove Quizzly Bears
+Remove
 Paper TigersPaper
+[aria-label] Remove Paper Tigers
+Remove
 Host link
 http://localhost:3000/host/ABCDE
 Copy
