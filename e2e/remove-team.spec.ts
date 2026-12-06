@@ -22,4 +22,6 @@ test("a host removes a team, and its phone is turned away", async ({ browser, ba
   await expect(page.getByText("Rude Name")).toHaveCount(0);
   await expect(page.getByText("Real Team")).toBeVisible();
   expect((await phoneApi.get(`/api/sessions/${code}?token=${encodeURIComponent(token)}`)).status()).toBe(401);
+  await phoneApi.dispose();
+  await context.close();
 });
