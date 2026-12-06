@@ -4,12 +4,14 @@ import { RESEND_ENDPOINT } from "@/lib/sign-in-email";
  * Emails the owner about a failure that needs a person, over the Resend account
  * the sign-in email uses. Off unless ALERT_EMAIL_TO, RESEND_API_KEY and
  * EMAIL_FROM are all set. One email per kind per QUIET_MS per instance, kept in
- * memory so it still works when Upstash is what broke. Never throws: a failed
- * send is logged, and must not become a second failure for the visitor.
+ * memory so it still works when Upstash is what broke; a failed send does not
+ * start the quiet period. Never throws: a failed send is logged, and must not
+ * become a second failure for the visitor.
  */
 
 const QUIET_MS = 15 * 60 * 1000;
-const SEND_TIMEOUT_MS = 5000;
+// Short: the Paddle webhook and generate routes wait for it before answering.
+const SEND_TIMEOUT_MS = 2000;
 
 const lastSent = new Map<string, number>();
 
@@ -35,8 +37,11 @@ export async function sendAlertEmail(kind: string, detail: string, now = Date.no
       }),
       signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
-    if (!res.ok) console.error(`alert-email-failed: Resend answered HTTP ${res.status} for "${kind}"`);
+    if (res.ok) return;
+    lastSent.delete(kind);
+    console.error(`alert-email-failed: Resend answered HTTP ${res.status} for "${kind}"`);
   } catch (error) {
+    lastSent.delete(kind);
     console.error(`alert-email-failed: could not reach Resend for "${kind}"`, error);
   }
 }

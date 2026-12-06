@@ -40,6 +40,14 @@ describe("sendAlertEmail", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  it("a failed send does not hold back the next one", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockResolvedValueOnce(new Response("no", { status: 500 }));
+    await sendAlertEmail("server error", "a", 1_000_000);
+    await sendAlertEmail("server error", "b", 1_000_000 + 60_000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("does nothing unless ALERT_EMAIL_TO, RESEND_API_KEY and EMAIL_FROM are all set", async () => {
     for (const name of ["ALERT_EMAIL_TO", "RESEND_API_KEY", "EMAIL_FROM"]) {
       vi.stubEnv("ALERT_EMAIL_TO", "owner@example.test");

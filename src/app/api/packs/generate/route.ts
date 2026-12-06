@@ -516,6 +516,12 @@ export async function POST(req: NextRequest) {
     maxDuration * 1000 - (Date.now() - startedAt) - SAVE_MARGIN_MS
   );
   logGeneration(generated, reviewed);
+  if (reviewed.failure === "credit_exhausted") {
+    await sendAlertEmail(
+      "Anthropic credit exhausted",
+      "Packs are being saved unchecked: the Anthropic account ran out of credit during the accuracy review. Top it up or check auto-reload."
+    );
+  }
 
   let pack;
   try {

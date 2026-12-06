@@ -40,7 +40,7 @@ describe("host removes a team (M2)", () => {
     expect((await game.teamView(code, real)).status).toBe(200);
     const hostView = await (await game.hostView(code, hostToken)).json();
     expect(hostView.teams.map((t: { name: string }) => t.name)).toEqual(["Real Team"]);
-    await game.join(code, "Rude Name");
+    expect(await game.join(code, "Rude Name")).toEqual(expect.any(String));
   });
 
   it("needs the host key and a signed-in host", async () => {

@@ -592,7 +592,7 @@ function TeamList({
           </li>
         ))}
       </ul>
-      {removing ? (
+      {removing && state.teams.some((team) => team.id === removing.id) ? (
         <div className="mt-3">
           <ConfirmPanel
             title={t("desk.removeTitle", { team: removing.name })}
