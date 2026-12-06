@@ -96,6 +96,7 @@ export function RoundHostDesk({
     });
   }
 
+  const addPaper = (name: string) => send(`/api/sessions/${code}/teams`, "POST", { name });
   const removeTeam = (teamId: string) => send(`/api/sessions/${code}/teams`, "DELETE", { teamId });
 
   const current = state.questions[state.askedCount - 1] ?? null;
@@ -179,7 +180,7 @@ export function RoundHostDesk({
               void advance("end");
             }}
             onTvMode={(showAll) => void advance("set_tv_mode", { showAll })}
-            onAddPaper={(name) => send(`/api/sessions/${code}/teams`, "POST", { name })}
+            onAddPaper={addPaper}
             onRemoveTeam={removeTeam}
             languages={languages}
             onLanguage={onLanguage}
@@ -191,7 +192,7 @@ export function RoundHostDesk({
             code={code}
             state={state}
             busy={busy}
-            onAddPaper={(name) => send(`/api/sessions/${code}/teams`, "POST", { name })}
+            onAddPaper={addPaper}
             onRemoveTeam={removeTeam}
           />
         ) : null}
@@ -600,9 +601,8 @@ function TeamList({
             keepLabel={t("desk.removeKeep")}
             busy={busy}
             onConfirm={() => {
-              const id = removing.id;
               setRemoving(null);
-              void onRemove(id);
+              void onRemove(removing.id);
             }}
             onKeep={() => setRemoving(null)}
           />

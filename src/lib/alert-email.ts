@@ -1,30 +1,20 @@
+import { RESEND_ENDPOINT } from "@/lib/sign-in-email";
+
 /**
- * Emails the owner when something on the server needs a person (validate
- * review, 5 Dec: failures only reached Vercel's logs, so one could run for
- * hours unseen).
- *
- * Over the Resend account the sign-in email already uses, by plain `fetch` for
- * the same reason (src/lib/sign-in-email.ts). Off unless ALERT_EMAIL_TO is set,
- * and off in tests and local dev, which have no RESEND_API_KEY.
- *
- * At most one email per kind per 15 minutes per server instance, so a burst of
- * failures is one email, not a flooded inbox. Per instance, not shared: it
- * must keep working when Upstash is the thing that broke, and a few instances
- * means a few emails at worst.
- *
- * Never throws: it runs after a failure has already been handled, and a
- * missed alert must not turn into a second one for the visitor. A failed send
- * is logged instead.
+ * Emails the owner about a failure that needs a person, over the Resend account
+ * the sign-in email uses. Off unless ALERT_EMAIL_TO, RESEND_API_KEY and
+ * EMAIL_FROM are all set. One email per kind per QUIET_MS per instance, kept in
+ * memory so it still works when Upstash is what broke. Never throws: a failed
+ * send is logged, and must not become a second failure for the visitor.
  */
 
-const RESEND_ENDPOINT = "https://api.resend.com/emails";
-export const ALERT_EMAIL_TO_ENV = "ALERT_EMAIL_TO";
 const QUIET_MS = 15 * 60 * 1000;
+const SEND_TIMEOUT_MS = 5000;
 
 const lastSent = new Map<string, number>();
 
 export async function sendAlertEmail(kind: string, detail: string, now = Date.now()): Promise<void> {
-  const to = process.env[ALERT_EMAIL_TO_ENV]?.trim();
+  const to = process.env.ALERT_EMAIL_TO?.trim();
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
   if (!to || !apiKey || !from) return;
@@ -41,8 +31,9 @@ export async function sendAlertEmail(kind: string, detail: string, now = Date.no
         from,
         to: [to],
         subject: `TriviaFoundry alert: ${kind}`,
-        text: `${detail}\n\nFurther alerts of this kind are held for 15 minutes. Details are in Vercel's runtime logs.`,
+        text: `${detail}\n\nFurther alerts of this kind are held for ${QUIET_MS / 60_000} minutes. Details are in Vercel's runtime logs.`,
       }),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
     if (!res.ok) console.error(`alert-email-failed: Resend answered HTTP ${res.status} for "${kind}"`);
   } catch (error) {

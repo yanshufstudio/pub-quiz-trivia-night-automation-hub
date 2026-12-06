@@ -16,7 +16,7 @@
 import { CONTACT_EMAIL } from "@/lib/site";
 import { getT, type Language, type Translator } from "@/i18n";
 
-const RESEND_ENDPOINT = "https://api.resend.com/emails";
+export const RESEND_ENDPOINT = "https://api.resend.com/emails";
 
 export type CapturedSignInEmail = {
   email: string;
