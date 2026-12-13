@@ -10,6 +10,14 @@ vi.mock("@/lib/generate-pack", async (importOriginal) => ({
   generateQuizPack: vi.fn(),
 }));
 
+vi.mock("@/lib/alert-email", () => ({ sendAlertEmail: vi.fn() }));
+vi.mock("@/lib/create-pack", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/create-pack")>();
+  return { ...real, createPackFromGenerated: vi.fn(real.createPackFromGenerated) };
+});
+
+import { sendAlertEmail } from "@/lib/alert-email";
+import { createPackFromGenerated } from "@/lib/create-pack";
 import {
   generateQuizPack,
   GenerationTimedOutError,
@@ -66,6 +74,7 @@ describe("POST /api/packs/generate — failure mapping", () => {
     // per-account count of paid-for failures would otherwise carry over.
     __resetFreeAllowanceCounters();
     vi.mocked(generateQuizPack).mockReset();
+    vi.mocked(sendAlertEmail).mockClear();
   });
 
   afterEach(() => {
@@ -85,6 +94,8 @@ describe("POST /api/packs/generate — failure mapping", () => {
     // "Please try again" is the one thing this message must not say: the
     // brief produces the same truncation every time.
     expect(data.error).not.toMatch(/try again\.?$/i);
+    // The brief's fault, not ours: nobody needs an email.
+    expect(sendAlertEmail).not.toHaveBeenCalled();
   });
 
   it("503s when the upstream model API is overloaded", async () => {
@@ -95,6 +106,7 @@ describe("POST /api/packs/generate — failure mapping", () => {
 
     expect(res.status).toBe(503);
     expect(data.error).toMatch(/AI service we use is having problems/i);
+    expect(sendAlertEmail).toHaveBeenCalledWith("Pack generation failed", expect.stringContaining("503"));
   });
 
   it("503s when the upstream model API rate-limits us", async () => {
@@ -114,6 +126,7 @@ describe("POST /api/packs/generate — failure mapping", () => {
 
     expect(res.status).toBe(502);
     expect(data.error).toMatch(/try again/i);
+    expect(sendAlertEmail).toHaveBeenCalledWith("Pack generation failed", expect.stringContaining("502"));
   });
 
   it("502s a pack that came back short twice, with the generator's own words for the host", async () => {
@@ -175,6 +188,26 @@ describe("POST /api/packs/generate — failure mapping", () => {
 
     expect(res.status).toBe(422);
     expect(data.error).toMatch(/fewer rounds/i);
+  });
+
+  it("500s and emails an alert when a generated pack cannot be saved", async () => {
+    vi.mocked(generateQuizPack).mockResolvedValue({
+      pack: {
+        title: "Unsaved Pack",
+        rounds: [{ title: "R", category: "C", questions: [{ text: "Q?", answer: "A", points: 1, type: "TEXT" as const }] }],
+      },
+      droppedQuestions: 0,
+      droppedRounds: 0,
+      truncated: false,
+      usage: { model: "claude-sonnet-5", inputTokens: 1, outputTokens: 1, thinkingTokens: null, durationMs: 1 },
+      attempts: 1,
+      surplusQuestions: 0,
+    });
+    vi.mocked(createPackFromGenerated).mockRejectedValueOnce(new Error("database is locked"));
+
+    const res = await generate(generateRequest());
+    expect(res.status).toBe(500);
+    expect(sendAlertEmail).toHaveBeenCalledWith("Generated pack not saved", expect.any(String));
   });
 
   it("201s with the questions that survived a truncated generation", async () => {

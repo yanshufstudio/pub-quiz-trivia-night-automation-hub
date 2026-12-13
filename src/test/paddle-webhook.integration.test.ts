@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+vi.mock("@/lib/alert-email", () => ({ sendAlertEmail: vi.fn() }));
+
+import { sendAlertEmail } from "@/lib/alert-email";
 import { POST } from "@/app/api/paddle/webhook/route";
 import { db } from "@/lib/db";
 import {
@@ -17,7 +20,10 @@ import {
  * scheme Paddle uses, verified by Paddle's own SDK.
  */
 
-beforeEach(() => vi.stubEnv("PADDLE_NOTIFICATION_WEBHOOK_SECRET", TEST_WEBHOOK_SECRET));
+beforeEach(() => {
+  vi.stubEnv("PADDLE_NOTIFICATION_WEBHOOK_SECRET", TEST_WEBHOOK_SECRET);
+  vi.mocked(sendAlertEmail).mockClear();
+});
 afterEach(() => vi.unstubAllEnvs());
 
 async function creator() {
@@ -39,6 +45,7 @@ describe("POST /api/paddle/webhook — who it believes", () => {
     expect(res.status).toBe(500);
     expect((await reread(c.id)).plan).toBe("FREE");
     expect(await db.paddleEvent.findUnique({ where: { eventId: payload.event_id } })).toBeNull();
+    expect(sendAlertEmail).toHaveBeenCalledWith("Paddle webhook verification failed", expect.any(String));
   });
 
   it("500s on a stale Paddle timestamp", async () => {
@@ -91,6 +98,7 @@ describe("POST /api/paddle/webhook — who it believes", () => {
     const payload = subscriptionPayload({ customData: signedCustomData("creator-that-does-not-exist-yet") });
     const first = await POST(signedWebhookRequest(payload));
     expect(first.status).toBe(500);
+    expect(sendAlertEmail).toHaveBeenCalledWith("Paddle webhook unmatched", expect.any(String));
 
     await db.creator.create({ data: { id: "creator-that-does-not-exist-yet", deviceKey: `late-${Date.now()}` } });
     const retry = await POST(signedWebhookRequest(payload));
