@@ -250,24 +250,20 @@ async function advanceRound(
     return NextResponse.json({ error: plan.error }, { status: 409 });
   }
 
-  // One transaction, so a close never commits with its rescoring half done (L1).
-  const count = await db.$transaction(async (tx) => {
-    const { count } = await tx.session.updateMany({ where: { id: session.id, ...plan.pin }, data: plan.data });
-    if (count > 0 && body.action === "close_round") {
-      // The key may have been fixed while the round was open, and every answer
-      // in so far was marked against the old one. Nothing can be submitted from
-      // here on (the answers route re-checks ROUND_OPEN inside its write), so
-      // this is the last moment the marks can be corrected quietly (M7).
-      await rescoreRound(session, pack, tx);
-    }
-    return count;
-  });
+  const { count } = await db.session.updateMany({ where: { id: session.id, ...plan.pin }, data: plan.data });
   // "end" is idempotent (see the QUESTION-mode branch): ending an ended game is
   // not a lost race. Every other action that matched nothing lost one.
   if (count === 0 && body.action !== "end") {
     return NextResponse.json(apiError("gameMovedOn"), { status: 409 });
   }
   forgetDisplay(session.code);
+  if (body.action === "close_round") {
+    // The key may have been fixed while the round was open, and every answer
+    // in so far was marked against the old one. Nothing can be submitted from
+    // here on (the answers route re-checks ROUND_OPEN inside its write), so
+    // this is the last moment the marks can be corrected quietly (M7).
+    await rescoreRound(session, pack);
+  }
 
   return NextResponse.json({
     session: await db.session.findUniqueOrThrow({ where: { id: session.id }, select: publicSessionSelect }),

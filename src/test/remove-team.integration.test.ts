@@ -84,25 +84,12 @@ describe("host removes a team (M2)", () => {
     const prankId = await teamId(prank);
 
     // The removal lands between the rescore's read of the answers and its writes.
-    const realTransaction = db.$transaction.bind(db);
-    const spy = vi.spyOn(db, "$transaction").mockImplementationOnce(((fn: (tx: Prisma.TransactionClient) => unknown) =>
-      realTransaction(async (tx) => {
-        let removed = false;
-        const answer = new Proxy(tx.answer, {
-          get(target, prop, receiver) {
-            if (prop !== "findMany") return Reflect.get(target, prop, receiver);
-            return async (args: Prisma.AnswerFindManyArgs) => {
-              const rows = await target.findMany(args);
-              if (!removed) {
-                removed = true;
-                await tx.team.deleteMany({ where: { id: prankId } });
-              }
-              return rows;
-            };
-          },
-        });
-        return fn(new Proxy(tx, { get: (t, p, r) => (p === "answer" ? answer : Reflect.get(t, p, r)) }));
-      })) as typeof db.$transaction);
+    const findMany = db.answer.findMany.bind(db.answer);
+    const spy = vi.spyOn(db.answer, "findMany").mockImplementationOnce((async (args: Prisma.AnswerFindManyArgs) => {
+      const rows = await findMany(args);
+      await db.team.deleteMany({ where: { id: prankId } });
+      return rows;
+    }) as unknown as typeof db.answer.findMany);
 
     const res = await game.advance(code, hostToken, "close_round");
     spy.mockRestore();
