@@ -57,6 +57,7 @@ export async function POST(req: NextRequest) {
     event = await verifier.webhooks.unmarshal(rawBody, webhookSecret(), signature);
   } catch (err) {
     console.error("paddle webhook: verification failed", err instanceof Error ? err.message : err);
+    await sendAlertEmail("Paddle webhook verification failed", "A Paddle webhook failed signature verification and answered 500; check PADDLE_NOTIFICATION_WEBHOOK_SECRET.");
     return NextResponse.json({ error: "Verification failed" }, { status: 500 });
   }
 
@@ -125,6 +126,7 @@ export async function POST(req: NextRequest) {
           ? "(customData names a creator, but its signature did not verify or that creator no longer exists)"
           : "(no creator in customData)"
       );
+      await sendAlertEmail("Paddle webhook unmatched", "A Paddle subscription event names no creator we can find and answered 500; Paddle will retry it.");
       return NextResponse.json({ received: false, result }, { status: 500 });
     }
     return NextResponse.json({ received: true, result });

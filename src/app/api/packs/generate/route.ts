@@ -476,6 +476,7 @@ export async function POST(req: NextRequest) {
     // internals (model names, request ids, etc.) to the client. A decline is
     // not a failure — the model worked, it just said no — so it is not logged
     // as one, or every refused brief would read like an outage.
+    const status = failureStatus(err);
     if (isAnthropicCreditExhausted(err)) {
       // The one generation failure that needs somebody to do something about it
       // rather than a retry, so it is logged as its own thing and with a string
@@ -493,8 +494,14 @@ export async function POST(req: NextRequest) {
       console.warn("Quiz pack brief declined by the model:", err.reason || err.detail || "(no reason given)");
     } else {
       console.error("Quiz pack generation failed:", err);
+      if (status >= 500) {
+        await sendAlertEmail(
+          "Pack generation failed",
+          `Pack generation answered ${status}: the model call failed or its output could not be used.`
+        );
+      }
     }
-    const res = NextResponse.json(failureBody(err), { status: failureStatus(err) });
+    const res = NextResponse.json(failureBody(err), { status });
     return res;
   }
 
@@ -544,6 +551,7 @@ export async function POST(req: NextRequest) {
     } catch (releaseErr) {
       console.error("Failed to release a generation reservation:", releaseErr);
     }
+    await sendAlertEmail("Generated pack not saved", "A generated pack could not be saved to the database and the host got a 500.");
     const res = NextResponse.json(
       apiError("generatedNotSaved"),
       { status: 500 }

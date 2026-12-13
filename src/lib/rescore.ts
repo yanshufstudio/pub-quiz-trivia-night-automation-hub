@@ -77,8 +77,10 @@ async function rescoreQuestion(
     // Only write the rows that actually move. A reveal on a question nobody's key
     // changed should not rewrite every answer in the room.
     if (answer.isCorrect === isCorrect && answer.pointsAwarded === pointsAwarded) continue;
-    await tx.answer.update({ where: { id: answer.id }, data: { isCorrect, pointsAwarded } });
-    changed += 1;
+    // updateMany: a row deleted since the read (its team was removed) is
+    // skipped rather than thrown (L1).
+    const { count } = await tx.answer.updateMany({ where: { id: answer.id }, data: { isCorrect, pointsAwarded } });
+    changed += count;
   }
   return changed;
 }
