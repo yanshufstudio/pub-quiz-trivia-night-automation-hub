@@ -12,23 +12,17 @@ export type ModelCallConfig = {
   model: string;
   /**
    * Omitted means the model's own default is used and nothing is sent. That
-   * default differs by model: Sonnet 5's is "high", Opus 5.5's is "medium".
+   * default moves between models: "high" on Sonnet 5, "medium" on both 5.6
+   * models. Set it.
    */
   effort?: Effort;
   /**
-   * "default" sends no `thinking` parameter at all. On Sonnet 5 that is not
-   * "no thinking": a request without the parameter runs adaptive thinking.
-   * "disabled" is the only way to turn it off, and Opus 5.5 refuses it (400).
+   * "default" sends no `thinking` parameter at all, which is not "no
+   * thinking": the model runs adaptive thinking. It can't be turned off: Opus
+   * 5.5 and both 5.6 models answer `disabled` with a 400. Lower the effort
+   * instead.
    */
-  thinking: "default" | "adaptive" | "disabled";
-  /**
-   * "forced" is `tool_choice: {type: "tool"}` — what production sent until
-   * ACC9, and it leaves no room to think first. Opus 5.5 rejects forced tool choice with a 400, so "auto-strict"
-   * sends `tool_choice: {type: "auto"}` with `strict: true` on the tool and
-   * relies on the prompt to ask for the call; a response without one is
-   * handled as the caller already handles it.
-   */
-  toolMode: "forced" | "auto-strict";
+  thinking: "default" | "adaptive";
 };
 
 export type CallUsage = {
@@ -56,12 +50,21 @@ export function usageOf(message: Anthropic.Message, model: string, durationMs: n
 }
 
 /**
+ * Opus 5.6 and Sonnet 5.6 can give up on matching a strict tool's schema. The
+ * response is then a billed 200 whose tool call may be cut short, so nothing
+ * in it may be used; sending the request again can work. The installed SDK's
+ * StopReason type doesn't list the value yet, hence the cast.
+ */
+export function schemaEnforcementFailed(message: Anthropic.Message): boolean {
+  return (message.stop_reason as string | null) === "schema_enforcement_failed";
+}
+
+/**
  * A strict tool's schema may not carry numeric bounds or array-length bounds
  * other than 0/1, and every object must close with `additionalProperties:
- * false`. Those are removed here rather than in the schema we write, so the
- * forced path keeps sending exactly what it sent before. Zod validates the
- * result afterwards either way, so nothing a bound used to catch goes
- * unchecked.
+ * false`. Those are removed here rather than in the schema we write, where
+ * they say what we mean. Zod validates the result afterwards, so nothing a
+ * bound used to catch goes unchecked.
  */
 export function strictCompatibleSchema(schema: unknown): unknown {
   if (Array.isArray(schema)) return schema.map(strictCompatibleSchema);
@@ -77,20 +80,22 @@ export function strictCompatibleSchema(schema: unknown): unknown {
   return out;
 }
 
-/** The parts of a request that differ between configurations. */
+/**
+ * The parts of a request that differ between configurations. Forced tool
+ * choice is a 400 on Opus 5.5 and both 5.6 models, so the tool is strict, the
+ * choice is auto and the prompt asks for the call; a response without one is
+ * handled by the caller.
+ */
 export function callOptions(
   config: ModelCallConfig,
   tool: Anthropic.Tool
 ): Pick<Anthropic.MessageCreateParamsNonStreaming, "model" | "tools" | "tool_choice" | "thinking" | "output_config"> {
-  const strict = config.toolMode === "auto-strict";
   return {
     model: config.model,
     tools: [
-      strict
-        ? { ...tool, strict: true, input_schema: strictCompatibleSchema(tool.input_schema) as Anthropic.Tool.InputSchema }
-        : tool,
+      { ...tool, strict: true, input_schema: strictCompatibleSchema(tool.input_schema) as Anthropic.Tool.InputSchema },
     ],
-    tool_choice: strict ? { type: "auto" } : { type: "tool", name: tool.name },
+    tool_choice: { type: "auto" },
     ...(config.thinking === "default" ? {} : { thinking: { type: config.thinking } }),
     ...(config.effort ? { output_config: { effort: config.effort } } : {}),
   };

@@ -21,7 +21,7 @@ import type { GeneratedPack } from "@/lib/quiz-schema";
 
 type Request = Anthropic.MessageCreateParamsNonStreaming;
 
-const BLIND: ReviewerConfig = { model: "claude-sonnet-5", thinking: "default", toolMode: "forced", mode: "blind" };
+const BLIND: ReviewerConfig = { model: "claude-sonnet-5-6", thinking: "default", effort: "high", mode: "blind" };
 const SINGLE: ReviewerConfig = { ...BLIND, mode: "single" };
 
 function nineties(): GeneratedPack {
@@ -153,8 +153,8 @@ describe("applyVerdicts", () => {
 
 describe("reviewPack — production's checker", () => {
   // ACC5, Paul's pick: C2 caught 73-94% of the errors G1/G1b/G2 left in,
-  // against 27-60% for Sonnet 5. Opus 5.5 refuses forced tool choice.
-  it("is Opus 5.5 at low effort, blind, asked with auto tool choice and a strict tool", async () => {
+  // against 27-60% for Sonnet 5. Opus 5.6 took over from 5.5 on 21 Dec.
+  it("is Opus 5.6 at low effort, blind, asked with auto tool choice and a strict tool", async () => {
     create.mockResolvedValueOnce(
       blindChecks({ R1Q1: { answer: "Spice Girls" }, R1Q2: { answer: "Alanis Morissette" }, R1Q3: { answer: "Cher" }, R2Q1: { answer: "Oasis" } })
     );
@@ -162,7 +162,7 @@ describe("reviewPack — production's checker", () => {
     await reviewPack(nineties());
     const req = create.mock.calls[0][0] as Request;
 
-    expect(req.model).toBe("claude-opus-5-5");
+    expect(req.model).toBe("claude-opus-5-6");
     expect(req.output_config).toEqual({ effort: "low" });
     expect(req).not.toHaveProperty("thinking");
     expect(req.tool_choice).toEqual({ type: "auto" });
@@ -448,6 +448,12 @@ describe("reviewPack — failures are ReviewFailedError, never a thrown pack", (
     expect(await failureKind()).toBe("unusable_output");
   });
 
+  it("a schema failure twice in a row, using neither response", async () => {
+    create.mockResolvedValue({ ...blindChecks({}), stop_reason: "schema_enforcement_failed" });
+    expect(await failureKind()).toBe("unusable_output");
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
   it("a review that drops everything", async () => {
     create
       .mockResolvedValueOnce(blindChecks({ R1Q1: { answer: "x" }, R1Q2: { answer: "x" }, R1Q3: { answer: "x" }, R2Q1: { answer: "Blur" } }))
@@ -455,5 +461,28 @@ describe("reviewPack — failures are ReviewFailedError, never a thrown pack", (
         reply("emit_review", { reviews: ["R1Q1", "R1Q2", "R1Q3", "R2Q1"].map((id) => ({ id, verdict: "drop", reason: "" })) })
       );
     expect(await failureKind()).toBe("nothing_left");
+  });
+});
+
+// Opus 5.6: a billed 200 whose tool call may be cut short.
+describe("reviewPack — a response that failed schema enforcement", () => {
+  const agreeing = () =>
+    blindChecks({ R1Q1: { answer: "Spice Girls" }, R1Q2: { answer: "Alanis Morissette" }, R1Q3: { answer: "Cher" }, R2Q1: { answer: "Oasis" } });
+
+  it("is discarded and asked for once more", async () => {
+    create.mockResolvedValueOnce({ ...blindChecks({}), stop_reason: "schema_enforcement_failed" }).mockResolvedValueOnce(agreeing());
+
+    const out = await reviewPack(nineties());
+
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(out.complete).toBe(true);
+    expect(out.usage).toHaveLength(2);
+  });
+
+  it("is not asked for again without the time to finish", async () => {
+    create.mockResolvedValue({ ...agreeing(), stop_reason: "schema_enforcement_failed" });
+
+    await expect(reviewPack(nineties(), undefined, { timeoutMs: 5_000 })).rejects.toMatchObject({ kind: "unusable_output" });
+    expect(create).toHaveBeenCalledTimes(1);
   });
 });

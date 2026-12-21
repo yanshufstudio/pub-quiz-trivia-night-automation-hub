@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { getAnthropicClient } from "@/lib/anthropic";
 import { generatedPackSchema, salvageGeneratedPack, type GeneratedPack } from "@/lib/quiz-schema";
-import { callOptions, todayIso, usageOf, type CallUsage, type ModelCallConfig } from "@/lib/model-call";
+import { callOptions, schemaEnforcementFailed, todayIso, usageOf, type CallUsage, type ModelCallConfig } from "@/lib/model-call";
 import { QUESTION_TYPE } from "@/lib/question-types";
 
 export type GeneratorConfig = ModelCallConfig & {
@@ -14,21 +14,18 @@ export type GeneratorConfig = ModelCallConfig & {
 };
 
 /**
- * What production sends: Opus 5.5 at low effort, no `thinking` parameter,
- * auto tool choice with a strict tool — ACC5's G3, which made 2.6 errors per
- * 100 questions against 12-17 for the Sonnet 5 configurations it replaced
- * (Paul, 28 Sep). Opus 5.5 refuses forced tool choice, so the model and the
- * tool mode go together.
+ * What production sends: Opus 5.6 at low effort, no `thinking` parameter
+ * (Paul, 21 Dec). It is ACC5's G3 with only the model changed: Opus 5.5 in
+ * the same configuration made 2.6 errors per 100 questions against 12-17 for
+ * the Sonnet 5 ones it had replaced (28 Sep).
  *
- * Until then it was Sonnet 5 with forced tool choice. ACC5 measured 0
- * thinking tokens on every forced call: a forced tool call opens the
- * response, so the model never thought, whatever the defaults say.
+ * To go back, set the model to "claude-opus-5-5" here and in
+ * PRODUCTION_REVIEWER: everything else we send is valid for both.
  */
 export const PRODUCTION_GENERATOR: GeneratorConfig = {
-  model: "claude-opus-5-5",
+  model: "claude-opus-5-6",
   thinking: "default",
   effort: "low",
-  toolMode: "auto-strict",
 };
 
 /**
@@ -540,6 +537,13 @@ async function generateOnce(
   }
   usages.push(usageOf(message, config.model, Date.now() - started));
 
+  if (schemaEnforcementFailed(message)) {
+    throw new MalformedPackError("the output never matched the tool's schema", UNREADABLE_MESSAGE);
+  }
+  // Before the tool call is looked for: a refusal can stop the response
+  // partway through one, and half a pack is not a pack.
+  if (message.stop_reason === "refusal") throw new ModelDeclinedError("", declineDetail(message));
+
   // A response cut off at max_tokens carries a half-written tool call: the
   // questions before the cut are fine, the last one isn't. Track it so a
   // pack that survives salvage still reports *why* it came up short, and so
@@ -554,14 +558,9 @@ async function generateOnce(
     // No tool call, and the turn ended of its own accord rather than being
     // cut off: the model chose not to answer rather than failing to.
     //
-    // Both stop reasons matter, and "refusal" is the one that matters most.
-    // The request forces the tool (tool_choice below), so a model that simply
-    // finishes its turn without calling it is the unusual shape; a safety
-    // classifier declining the brief reports "refusal" and carries its
-    // explanation in stop_details rather than in a text block. Watching only
-    // for "end_turn" caught the rarer case and let the common one fall
-    // through to a generic retryable error.
-    if (!truncated && (message.stop_reason === "refusal" || message.stop_reason === "end_turn")) {
+    // A safety classifier declining the brief reports "refusal" instead, and
+    // is handled above.
+    if (message.stop_reason === "end_turn") {
       // GH4: only the tool's decline_reason is the model's word to the host.
       throw new ModelDeclinedError("", declineDetail(message));
     }
@@ -571,7 +570,7 @@ async function generateOnce(
   }
 
   // A decline delivered through the tool itself, which is the route that
-  // actually fires. tool_choice forces the tool, so the model satisfies the
+  // actually fires. The prompt asks for the tool, so the model satisfies the
   // contract it was given rather than ending its turn: asked for a brief it
   // would not write, it called the tool anyway with a substituted,
   // unobjectionable quiz and its refusal as the text of question one. That

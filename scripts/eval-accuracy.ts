@@ -21,14 +21,15 @@
  *   npm run eval:accuracy -- --dry-run          plan and cost estimate, no API calls
  *   npm run eval:accuracy                       the full run (stops at --budget)
  *   npm run eval:accuracy -- --generators G1b --checkers C1 --briefs 90s-pop
+ *   npm run eval:accuracy -- --generators G3,G4  Opus 5.5 against 5.6
  *
  * Needs ANTHROPIC_API_KEY in the environment or in .env.local. Use a key of
  * its own with a spend limit, not the production key.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { generateQuizPack, type GeneratorConfig } from "@/lib/generate-pack";
-import { reviewPack, questionId, type ReviewerConfig, type ReviewOutcome } from "@/lib/review-pack";
+import { generateQuizPack, PRODUCTION_GENERATOR, type GeneratorConfig } from "@/lib/generate-pack";
+import { PRODUCTION_REVIEWER, reviewPack, questionId, type ReviewerConfig, type ReviewOutcome } from "@/lib/review-pack";
 import type { CallUsage } from "@/lib/model-call";
 import type { GeneratedPack } from "@/lib/quiz-schema";
 
@@ -53,28 +54,33 @@ const BRIEFS: Brief[] = [
 
 // ---------------------------------------------------------------- configs
 
-/** Production's generator until ACC9, pinned here so G1/G1b keep measuring it. */
-const SONNET_FORCED: GeneratorConfig = { model: "claude-sonnet-5", thinking: "default", toolMode: "forced" };
+/** "high" is what Sonnet 5 ran at when nothing was sent; 5.6 would run at "medium". */
+const SONNET: GeneratorConfig = { model: "claude-sonnet-5-6", thinking: "default", effort: "high" };
 
 /**
- * G1 is what produced the 28 Sep pack: Sonnet 5 with forced tool choice,
- * before ACC1's prompt change. G1b is the same with ACC1. G2 asks Sonnet 5 to
- * think harder (with forced tool choice it did not think at all). G3 is Opus
- * 5.5 at low effort, which needs auto tool choice; since ACC9 it is
- * production's generator, and C2 production's checker.
+ * G4 and C3 are production's generator and checker. G3 and C2 are the same on
+ * Opus 5.5, production from ACC9 until the move to 5.6, kept so the two can be
+ * compared.
+ *
+ * The Sonnet configurations moved to Sonnet 5.6 with the app (21 Dec). ACC5's
+ * figures for G1, G1b, G2, C1 and C1s are Sonnet 5 with forced tool choice,
+ * which 5.6 refuses: don't compare a new run's with them. G1 is before ACC1's
+ * prompt change, G1b after it, and G2 thinks harder.
  */
 const GENERATORS: Record<string, GeneratorConfig> = {
-  G1: { ...SONNET_FORCED, promptRules: "before-acc1" },
-  G1b: { ...SONNET_FORCED },
-  G2: { model: "claude-sonnet-5", thinking: "adaptive", effort: "xhigh", toolMode: "forced" },
-  G3: { model: "claude-opus-5-5", thinking: "default", effort: "low", toolMode: "auto-strict" },
+  G1: { ...SONNET, promptRules: "before-acc1" },
+  G1b: { ...SONNET },
+  G2: { ...SONNET, thinking: "adaptive", effort: "xhigh" },
+  G3: { model: "claude-opus-5-5", thinking: "default", effort: "low" },
+  G4: PRODUCTION_GENERATOR,
 };
 
 const CHECKERS: Record<string, ReviewerConfig> = {
-  C1: { model: "claude-sonnet-5", thinking: "default", toolMode: "forced", mode: "blind" },
-  C2: { model: "claude-opus-5-5", thinking: "default", effort: "low", toolMode: "auto-strict", mode: "blind" },
+  C1: { ...SONNET, mode: "blind" },
+  C2: { model: "claude-opus-5-5", thinking: "default", effort: "low", mode: "blind" },
+  C3: PRODUCTION_REVIEWER,
   // The same checker as C1, not blind: what one call that sees our answers catches.
-  C1s: { model: "claude-sonnet-5", thinking: "default", toolMode: "forced", mode: "single" },
+  C1s: { ...SONNET, mode: "single" },
 };
 
 /** Which checkers run on which generator's output by default. */
@@ -82,15 +88,17 @@ const DEFAULT_PLAN: Record<string, string[]> = {
   G1: ["C1", "C2", "C1s"],
   G1b: ["C1", "C2"],
   G2: ["C1", "C2"],
-  G3: ["C1", "C2"],
+  G3: ["C2", "C3"],
+  G4: ["C2", "C3"],
 };
 
 // ---------------------------------------------------------------- prices
 
-/** USD per million tokens, from Anthropic's pricing page (28 Sep 2026). Thinking is billed as output. */
+/** USD per million tokens, from Anthropic's pricing page (checked 21 Dec 2026). Thinking is billed as output. */
 const PRICES: Record<string, { input: number; output: number }> = {
-  "claude-sonnet-5": { input: 2, output: 10 },
+  "claude-sonnet-5-6": { input: 2, output: 10 },
   "claude-opus-5-5": { input: 4, output: 20 },
+  "claude-opus-5-6": { input: 4, output: 20 },
 };
 
 function cost(usage: CallUsage[]): number {
@@ -194,7 +202,7 @@ async function main() {
   for (const { gid, g, cids } of plan) {
     const e = briefs.reduce((sum, b) => sum + estimate(g, cids.map((c) => CHECKERS[c]), b.questions), 0);
     estimated += e;
-    console.log(`  ${gid} (${g.model}, effort ${g.effort ?? "default"}, ${g.toolMode}) + checkers ${cids.join(", ") || "none"}: ~$${e.toFixed(2)}`);
+    console.log(`  ${gid} (${g.model}, effort ${g.effort ?? "default"}) + checkers ${cids.join(", ") || "none"}: ~$${e.toFixed(2)}`);
   }
   console.log(`Estimated total: ~$${estimated.toFixed(2)} (pessimistic). Hard stop at $${BUDGET.toFixed(2)} of measured spend.`);
   if (DRY_RUN) return;
@@ -228,8 +236,11 @@ async function main() {
         generated = await generateQuizPack(brief.prompt, g);
       } catch (err) {
         const message = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
-        console.log(`failed (${message})`);
-        writeFileSync(path.join(outDir, "runs", `${gid}__${brief.id}.json`), JSON.stringify({ generator: gid, config: g, brief, failed: message }, null, 2));
+        const { usage, attempts } = err as { usage?: CallUsage; attempts?: number };
+        const failedCost = usage ? cost([usage]) : 0;
+        spent += failedCost;
+        console.log(`failed (${message}), $${failedCost.toFixed(3)}`);
+        writeFileSync(path.join(outDir, "runs", `${gid}__${brief.id}.json`), JSON.stringify({ generator: gid, config: g, brief, failed: message, usage, attempts, costUsd: failedCost, ms: Date.now() - genStart }, null, 2));
         summary.push(`| ${gid} | ${brief.id} | generation failed: ${message.replace(/\|/g, "/")} | | | | | |`);
         continue;
       }
@@ -268,6 +279,7 @@ async function main() {
             config: g,
             brief,
             generation: {
+              attempts: generated.attempts,
               truncated: generated.truncated,
               droppedQuestions: generated.droppedQuestions,
               droppedRounds: generated.droppedRounds,

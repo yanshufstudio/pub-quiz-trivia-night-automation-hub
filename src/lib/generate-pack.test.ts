@@ -117,7 +117,7 @@ describe("generateQuizPack — the brief sent to the model", () => {
   });
 
   it("asks for exactly one call to the pack tool", async () => {
-    // Auto tool choice (Opus 5.5 refuses forced), so the prompt is what asks.
+    // Auto tool choice (Opus 5.6 refuses forced), so the prompt is what asks.
     const req = await captureRequest();
 
     expect(req.tools?.[0]).toMatchObject({ name: "emit_quiz_pack" });
@@ -283,7 +283,7 @@ describe("generateQuizPack — the pack it was asked for (ACC8)", () => {
     const err = await generateQuizPack("3 rounds of 8 questions.").catch((e) => e);
 
     expect(err).toBeInstanceOf(IncompletePackError);
-    expect(err.usage).toMatchObject({ model: "claude-opus-5-5", inputTokens: 200, outputTokens: 2000 });
+    expect(err.usage).toMatchObject({ model: "claude-opus-5-6", inputTokens: 200, outputTokens: 2000 });
     expect(err.attempts).toBe(2);
   });
 
@@ -456,6 +456,37 @@ describe("generateQuizPack — an unreadable response gets the one retry (GH2)",
 
     expect(create).toHaveBeenCalledTimes(2);
     expect(result.attempts).toBe(2);
+  });
+
+  // Opus 5.6: a billed 200 whose tool call may be cut short.
+  it("never uses a response that failed schema enforcement, and tries once more", async () => {
+    create.mockResolvedValueOnce({
+      stop_reason: "schema_enforcement_failed",
+      content: [{ type: "tool_use", id: "tu_1", name: "emit_quiz_pack", input: { ...packWith([2], [2]), title: "Cut short" } }],
+    });
+    modelRepliesInTurn(packWith([2], [2]));
+
+    const result = await generateQuizPack("x");
+
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(result.pack.title).not.toBe("Cut short");
+  });
+
+  it("gives up after two schema failures, in words the host can act on", async () => {
+    create.mockResolvedValue({ stop_reason: "schema_enforcement_failed", content: [] });
+
+    const err = await generateQuizPack("x").catch((e) => e);
+
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(err).toBeInstanceOf(IncompletePackError);
+    expect(err.hostMessage).toMatch(/generate again/i);
+  });
+
+  it("treats a refusal partway through the tool call as a decline, not a pack", async () => {
+    modelReplies(packWith([2], [2]), "refusal");
+
+    await expect(generateQuizPack("x")).rejects.toBeInstanceOf(ModelDeclinedError);
+    expect(create).toHaveBeenCalledTimes(1);
   });
 
   it("still answers a truncated, unreadable response with 'ask for less', without retrying", async () => {
@@ -723,41 +754,30 @@ describe("generateQuizPack — a decline delivered through the tool", () => {
  * measure other models and settings through this same code.
  */
 describe("generateQuizPack — configuration (ACC6)", () => {
-  // ACC5, Paul's pick: G3 made 2.6 errors per 100 questions against 12-17 for
-  // the Sonnet 5 configurations. Opus 5.5 refuses forced tool choice, so the
-  // model and the tool mode go together.
-  it("sends production Opus 5.5 at low effort: auto tool choice with a strict tool", async () => {
+  // ACC5's G3 moved to Opus 5.6, which refuses forced tool choice, sampling
+  // parameters and `thinking: disabled`.
+  it("sends production Opus 5.6 at low effort: auto tool choice with a strict tool", async () => {
     const req = await captureRequest();
 
-    expect(req.model).toBe("claude-opus-5-5");
+    expect(req.model).toBe("claude-opus-5-6");
     expect(req.tool_choice).toEqual({ type: "auto" });
     expect(req.tools?.[0]).toMatchObject({ name: "emit_quiz_pack", strict: true });
     expect(req.output_config).toEqual({ effort: "low" });
-    expect(req).not.toHaveProperty("thinking");
+    for (const refused of ["thinking", "temperature", "top_p", "top_k"]) expect(req).not.toHaveProperty(refused);
     // Strict schemas refuse numeric and length bounds; zod still enforces them.
     const schema = JSON.stringify(req.tools?.[0]);
     expect(schema).not.toMatch(/"(minimum|maximum|maxItems)"/);
     expect(schema).toContain('"additionalProperties":false');
   });
 
-  it("still sends Sonnet 5's forced way when told to, for the harness", async () => {
-    modelReplies(packInput());
-    await generateQuizPack("Four rounds.", { model: "claude-sonnet-5", thinking: "default", toolMode: "forced" });
-    const req = create.mock.calls[0][0] as Request;
-
-    expect(req.model).toBe("claude-sonnet-5");
-    expect(req.tool_choice).toEqual({ type: "tool", name: "emit_quiz_pack" });
-    expect(req).not.toHaveProperty("thinking");
-    expect(req).not.toHaveProperty("output_config");
-    expect(req.tools?.[0]).not.toHaveProperty("strict");
-    expect(JSON.stringify(req.tools?.[0])).toContain('"maximum":10');
-  });
-
   it("sends a thinking setting only when one is chosen", async () => {
     modelReplies(packInput());
-    await generateQuizPack("Four rounds.", { model: "claude-sonnet-5", thinking: "disabled", toolMode: "forced" });
+    await generateQuizPack("Four rounds.", { model: "claude-sonnet-5-6", thinking: "adaptive", effort: "xhigh" });
+    const req = create.mock.calls[0][0] as Request;
 
-    expect((create.mock.calls[0][0] as Request).thinking).toEqual({ type: "disabled" });
+    expect(req.model).toBe("claude-sonnet-5-6");
+    expect(req.thinking).toEqual({ type: "adaptive" });
+    expect(req.output_config).toEqual({ effort: "xhigh" });
   });
 
   it("returns the call's tokens, thinking included, for cost logging", async () => {
@@ -769,13 +789,13 @@ describe("generateQuizPack — configuration (ACC6)", () => {
 
     const { usage } = await generateQuizPack("Four rounds.");
 
-    expect(usage).toMatchObject({ model: "claude-opus-5-5", inputTokens: 900, outputTokens: 2500, thinkingTokens: 1200 });
+    expect(usage).toMatchObject({ model: "claude-opus-5-6", inputTokens: 900, outputTokens: 2500, thinkingTokens: 1200 });
     expect(usage.durationMs).toBeGreaterThanOrEqual(0);
   });
 
   it("can leave ACC1's rules out, for the harness's before/after measurement only", async () => {
     modelReplies(packInput());
-    await generateQuizPack("Four rounds.", { ...{ model: "claude-sonnet-5", thinking: "default", toolMode: "forced" }, promptRules: "before-acc1" });
+    await generateQuizPack("Four rounds.", { model: "claude-sonnet-5-6", thinking: "default", promptRules: "before-acc1" });
     const system = (create.mock.calls[0][0] as Request).system as string;
 
     expect(system).not.toMatch(/certain of/);

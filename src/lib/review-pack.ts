@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { getAnthropicClient, isAnthropicCreditExhausted } from "@/lib/anthropic";
-import { callOptions, todayIso, usageOf, type CallUsage, type ModelCallConfig } from "@/lib/model-call";
+import { callOptions, schemaEnforcementFailed, todayIso, usageOf, type CallUsage, type ModelCallConfig } from "@/lib/model-call";
 import { degradeInvalidMultipleChoice, type GeneratedPack, type GeneratedQuestion } from "@/lib/quiz-schema";
 import { QUESTION_TYPE } from "@/lib/question-types";
 import { isLikelyCorrect } from "@/lib/scoring";
@@ -36,16 +36,15 @@ export type ReviewMode = "blind" | "single";
 export type ReviewerConfig = ModelCallConfig & { mode: ReviewMode };
 
 /**
- * ACC5's C2, Paul's pick (28 Sep): Opus 5.5 at low effort, blind. It caught
- * 73-94% of the errors in the Sonnet 5 packs against 27-60% for Sonnet 5 as
- * the checker, with no bad fixes on G2 or G3 output. Opus 5.5 refuses forced
- * tool choice, hence auto-strict.
+ * Opus 5.6 at low effort, blind (Paul, 21 Dec): ACC5's C2 with only the model
+ * changed. Opus 5.5 in the same configuration caught 73-94% of the errors in
+ * the Sonnet 5 packs against 27-60% for Sonnet 5 as the checker, with no bad
+ * fixes on G2 or G3 output (28 Sep).
  */
 export const PRODUCTION_REVIEWER: ReviewerConfig = {
-  model: "claude-opus-5-5",
+  model: "claude-opus-5-6",
   thinking: "default",
   effort: "low",
-  toolMode: "auto-strict",
   mode: "blind",
 };
 
@@ -228,7 +227,8 @@ async function callTool(
   system: string,
   user: string,
   options: CallOptions,
-  usage: CallUsage[]
+  usage: CallUsage[],
+  resent = false
 ): Promise<unknown> {
   let anthropic;
   try {
@@ -266,6 +266,15 @@ async function callTool(
   }
   usage.push(usageOf(message, config.model, Date.now() - started));
 
+  if (schemaEnforcementFailed(message)) {
+    // Sent once more if there is time: a failed second check costs the host
+    // every question the first one flagged.
+    const timeoutMs = options.timeoutMs === undefined ? undefined : options.timeoutMs - (Date.now() - started);
+    if (!resent && (timeoutMs === undefined || timeoutMs >= MIN_ADJUDICATION_MS)) {
+      return callTool(config, tool, system, user, { timeoutMs }, usage, true);
+    }
+    throw new ReviewFailedError("unusable_output", "review never matched its tool's schema", usage);
+  }
   if (message.stop_reason === "max_tokens" || message.stop_reason === "model_context_window_exceeded") {
     throw new ReviewFailedError("unusable_output", `review cut off (${message.stop_reason})`, usage);
   }
