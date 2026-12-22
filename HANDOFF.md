@@ -1040,7 +1040,7 @@ New in the 2026-09-19 session:
 New in the 2026-09-18 session:
 
 - **Under forced tool use the model does not refuse — it complies wrongly.**
-  `generateQuizPack` sends `tool_choice: { type: "tool", name: ... }`, and a
+  `generateQuizPack` then sent `tool_choice: { type: "tool", name: ... }`, and a
   model handed a brief it will not write satisfies that contract rather than
   breaking it: it called the tool with a substituted quiz and its refusal
   written as the text of question one. No `stop_reason` says anything. If you

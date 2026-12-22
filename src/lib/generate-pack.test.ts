@@ -675,7 +675,7 @@ describe("generateQuizPack — a brief the model declines", () => {
 /**
  * The route that actually fires. A real run on 18 Sep, against a brief asking
  * for private individuals' home addresses and phone numbers, did not reach
- * any of the stop_reason paths above: tool_choice forces the tool, so the
+ * any of the stop_reason paths above: tool_choice then forced the tool, so the
  * model satisfied the contract it was given. It called the tool with a
  * substituted general-knowledge round titled "Know Your Trivia Limits" and
  * wrote its refusal as the text of question one — "I can't create a round
@@ -770,13 +770,12 @@ describe("generateQuizPack — configuration (ACC6)", () => {
     expect(schema).toContain('"additionalProperties":false');
   });
 
-  it("sends a thinking setting only when one is chosen", async () => {
+  it("sends the model and effort it is given", async () => {
     modelReplies(packInput());
-    await generateQuizPack("Four rounds.", { model: "claude-sonnet-5-6", thinking: "adaptive", effort: "xhigh" });
+    await generateQuizPack("Four rounds.", { model: "claude-sonnet-5-6", effort: "xhigh" });
     const req = create.mock.calls[0][0] as Request;
 
     expect(req.model).toBe("claude-sonnet-5-6");
-    expect(req.thinking).toEqual({ type: "adaptive" });
     expect(req.output_config).toEqual({ effort: "xhigh" });
   });
 
@@ -795,7 +794,7 @@ describe("generateQuizPack — configuration (ACC6)", () => {
 
   it("can leave ACC1's rules out, for the harness's before/after measurement only", async () => {
     modelReplies(packInput());
-    await generateQuizPack("Four rounds.", { model: "claude-sonnet-5-6", thinking: "default", promptRules: "before-acc1" });
+    await generateQuizPack("Four rounds.", { model: "claude-sonnet-5-6", effort: "high", promptRules: "before-acc1" });
     const system = (create.mock.calls[0][0] as Request).system as string;
 
     expect(system).not.toMatch(/certain of/);

@@ -11,18 +11,11 @@ export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 export type ModelCallConfig = {
   model: string;
   /**
-   * Omitted means the model's own default is used and nothing is sent. That
-   * default moves between models: "high" on Sonnet 5, "medium" on both 5.6
-   * models. Set it.
+   * Always sent, because the default differs between models. It is also the
+   * only control on thinking: we send no `thinking` parameter, which means
+   * adaptive, and Opus 5.5 and both 5.6 models refuse to turn it off (400).
    */
-  effort?: Effort;
-  /**
-   * "default" sends no `thinking` parameter at all, which is not "no
-   * thinking": the model runs adaptive thinking. It can't be turned off: Opus
-   * 5.5 and both 5.6 models answer `disabled` with a 400. Lower the effort
-   * instead.
-   */
-  thinking: "default" | "adaptive";
+  effort: Effort;
 };
 
 export type CallUsage = {
@@ -89,14 +82,13 @@ export function strictCompatibleSchema(schema: unknown): unknown {
 export function callOptions(
   config: ModelCallConfig,
   tool: Anthropic.Tool
-): Pick<Anthropic.MessageCreateParamsNonStreaming, "model" | "tools" | "tool_choice" | "thinking" | "output_config"> {
+): Pick<Anthropic.MessageCreateParamsNonStreaming, "model" | "tools" | "tool_choice" | "output_config"> {
   return {
     model: config.model,
     tools: [
       { ...tool, strict: true, input_schema: strictCompatibleSchema(tool.input_schema) as Anthropic.Tool.InputSchema },
     ],
     tool_choice: { type: "auto" },
-    ...(config.thinking === "default" ? {} : { thinking: { type: config.thinking } }),
-    ...(config.effort ? { output_config: { effort: config.effort } } : {}),
+    output_config: { effort: config.effort },
   };
 }

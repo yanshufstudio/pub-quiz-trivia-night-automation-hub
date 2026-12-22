@@ -43,7 +43,6 @@ export type ReviewerConfig = ModelCallConfig & { mode: ReviewMode };
  */
 export const PRODUCTION_REVIEWER: ReviewerConfig = {
   model: "claude-opus-5-6",
-  thinking: "default",
   effort: "low",
   mode: "blind",
 };
@@ -228,6 +227,7 @@ async function callTool(
   user: string,
   options: CallOptions,
   usage: CallUsage[],
+  minResendMs: number,
   resent = false
 ): Promise<unknown> {
   let anthropic;
@@ -270,8 +270,8 @@ async function callTool(
     // Sent once more if there is time: a failed second check costs the host
     // every question the first one flagged.
     const timeoutMs = options.timeoutMs === undefined ? undefined : options.timeoutMs - (Date.now() - started);
-    if (!resent && (timeoutMs === undefined || timeoutMs >= MIN_ADJUDICATION_MS)) {
-      return callTool(config, tool, system, user, { timeoutMs }, usage, true);
+    if (!resent && (timeoutMs === undefined || timeoutMs >= minResendMs)) {
+      return callTool(config, tool, system, user, { timeoutMs }, usage, minResendMs, true);
     }
     throw new ReviewFailedError("unusable_output", "review never matched its tool's schema", usage);
   }
@@ -433,7 +433,8 @@ async function reviewSingle(
     system,
     JSON.stringify(questionsFor(pack, true)),
     options,
-    usage
+    usage,
+    MIN_REVIEW_MS
   );
   return { verdicts: parseVerdicts(input, usage), blindAnswers: {} };
 }
@@ -455,7 +456,7 @@ async function reviewBlind(
     `Mark anything that is not a quiz question. ${LANGUAGE_RULE} ${dateRule()}Call the ${BLIND_TOOL.name} tool ` +
     "once, covering every id.";
   const blind = parseBlind(
-    await callTool(config, BLIND_TOOL, blindSystem, JSON.stringify(questionsFor(pack, false)), options, usage),
+    await callTool(config, BLIND_TOOL, blindSystem, JSON.stringify(questionsFor(pack, false)), options, usage, MIN_REVIEW_MS),
     usage
   );
 
@@ -513,7 +514,7 @@ async function reviewBlind(
   let adjudicated: Verdict[];
   try {
     adjudicated = parseVerdicts(
-      await callTool(config, VERDICT_TOOL, adjudicateSystem, JSON.stringify(detail), { timeoutMs: remaining }, usage),
+      await callTool(config, VERDICT_TOOL, adjudicateSystem, JSON.stringify(detail), { timeoutMs: remaining }, usage, MIN_ADJUDICATION_MS),
       usage
     ).filter((v) => flaggedIds.has(v.id));
   } catch (err) {
@@ -530,7 +531,7 @@ async function reviewBlind(
   return { verdicts: [...verdicts, ...adjudicated, ...skipped], blindAnswers };
 }
 
-/** GH6: below this, the second call is not started; flagged questions are dropped. */
+/** GH6: below this, the second call is not started or sent again; flagged questions are dropped. */
 export const MIN_ADJUDICATION_MS = 10_000;
 
 export async function reviewPack(
@@ -559,7 +560,7 @@ export function reviewEnabled(): boolean {
   return (process.env.PACK_REVIEW ?? "").trim().toLowerCase() !== "off";
 }
 
-/** Below this, a review would be cut off by the route's own ceiling. */
+/** Below this, a review is not started or sent again: the route's own ceiling would cut it off. */
 export const MIN_REVIEW_MS = 30_000;
 
 export type ReviewedForSaving = {

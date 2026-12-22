@@ -21,7 +21,7 @@ import type { GeneratedPack } from "@/lib/quiz-schema";
 
 type Request = Anthropic.MessageCreateParamsNonStreaming;
 
-const BLIND: ReviewerConfig = { model: "claude-sonnet-5-6", thinking: "default", effort: "high", mode: "blind" };
+const BLIND: ReviewerConfig = { model: "claude-sonnet-5-6", effort: "high", mode: "blind" };
 const SINGLE: ReviewerConfig = { ...BLIND, mode: "single" };
 
 function nineties(): GeneratedPack {
@@ -74,6 +74,9 @@ function blindChecks(checks: Record<string, Partial<{ answer: string; wording_is
     })),
   });
 }
+
+const agreeing = () =>
+  blindChecks({ R1Q1: { answer: "Spice Girls" }, R1Q2: { answer: "Alanis Morissette" }, R1Q3: { answer: "Cher" }, R2Q1: { answer: "Oasis" } });
 
 beforeEach(() => {
   create.mockReset();
@@ -155,9 +158,7 @@ describe("reviewPack — production's checker", () => {
   // ACC5, Paul's pick: C2 caught 73-94% of the errors G1/G1b/G2 left in,
   // against 27-60% for Sonnet 5. Opus 5.6 took over from 5.5 on 21 Dec.
   it("is Opus 5.6 at low effort, blind, asked with auto tool choice and a strict tool", async () => {
-    create.mockResolvedValueOnce(
-      blindChecks({ R1Q1: { answer: "Spice Girls" }, R1Q2: { answer: "Alanis Morissette" }, R1Q3: { answer: "Cher" }, R2Q1: { answer: "Oasis" } })
-    );
+    create.mockResolvedValueOnce(agreeing());
 
     await reviewPack(nineties());
     const req = create.mock.calls[0][0] as Request;
@@ -195,9 +196,7 @@ describe("reviewPack — production's checker", () => {
 
 describe("reviewPack — blind", () => {
   it("never shows the checker our answers in the blind pass", async () => {
-    create.mockResolvedValueOnce(
-      blindChecks({ R1Q1: { answer: "Spice Girls" }, R1Q2: { answer: "Alanis Morissette" }, R1Q3: { answer: "Cher" }, R2Q1: { answer: "Oasis" } })
-    );
+    create.mockResolvedValueOnce(agreeing());
 
     await reviewPack(nineties(), BLIND);
     const sent = (create.mock.calls[0][0] as Request).messages[0].content as string;
@@ -305,8 +304,7 @@ describe("reviewPack — request options", () => {
   // sending anything, which made every harness review fail. The stubbed
   // transport used to ignore this argument, so nothing noticed.
   it("sends no timeout when none is given, and a whole number when one is", async () => {
-    const allAgree = blindChecks({ R1Q1: { answer: "Spice Girls" }, R1Q2: { answer: "Alanis Morissette" }, R1Q3: { answer: "Cher" }, R2Q1: { answer: "Oasis" } });
-    create.mockResolvedValue(allAgree);
+    create.mockResolvedValue(agreeing());
 
     await reviewPack(nineties(), BLIND);
     await reviewPack(nineties(), BLIND, { timeoutMs: 12_345.6 });
@@ -323,9 +321,7 @@ describe("reviewPack — request options", () => {
  */
 describe("reviewPack — one deadline for the whole review (GH5)", () => {
   it("bounds the blind call, its retry included, with a signal", async () => {
-    create.mockResolvedValue(
-      blindChecks({ R1Q1: { answer: "Spice Girls" }, R1Q2: { answer: "Alanis Morissette" }, R1Q3: { answer: "Cher" }, R2Q1: { answer: "Oasis" } })
-    );
+    create.mockResolvedValue(agreeing());
 
     await reviewPack(nineties(), BLIND, { timeoutMs: 60_000 });
     const opts = create.mock.calls[0][1] as { signal: AbortSignal; timeout: number };
@@ -466,9 +462,6 @@ describe("reviewPack — failures are ReviewFailedError, never a thrown pack", (
 
 // Opus 5.6: a billed 200 whose tool call may be cut short.
 describe("reviewPack — a response that failed schema enforcement", () => {
-  const agreeing = () =>
-    blindChecks({ R1Q1: { answer: "Spice Girls" }, R1Q2: { answer: "Alanis Morissette" }, R1Q3: { answer: "Cher" }, R2Q1: { answer: "Oasis" } });
-
   it("is discarded and asked for once more", async () => {
     create.mockResolvedValueOnce({ ...blindChecks({}), stop_reason: "schema_enforcement_failed" }).mockResolvedValueOnce(agreeing());
 
@@ -479,10 +472,10 @@ describe("reviewPack — a response that failed schema enforcement", () => {
     expect(out.usage).toHaveLength(2);
   });
 
-  it("is not asked for again without the time to finish", async () => {
+  it("is not asked for again without the time for a whole review", async () => {
     create.mockResolvedValue({ ...agreeing(), stop_reason: "schema_enforcement_failed" });
 
-    await expect(reviewPack(nineties(), undefined, { timeoutMs: 5_000 })).rejects.toMatchObject({ kind: "unusable_output" });
+    await expect(reviewPack(nineties(), undefined, { timeoutMs: 20_000 })).rejects.toMatchObject({ kind: "unusable_output" });
     expect(create).toHaveBeenCalledTimes(1);
   });
 });

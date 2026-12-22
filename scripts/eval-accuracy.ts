@@ -54,8 +54,8 @@ const BRIEFS: Brief[] = [
 
 // ---------------------------------------------------------------- configs
 
-/** "high" is what Sonnet 5 ran at when nothing was sent; 5.6 would run at "medium". */
-const SONNET: GeneratorConfig = { model: "claude-sonnet-5-6", thinking: "default", effort: "high" };
+/** "high" is what Sonnet 5 ran at by default. */
+const SONNET: GeneratorConfig = { model: "claude-sonnet-5-6", effort: "high" };
 
 /**
  * G4 and C3 are production's generator and checker. G3 and C2 are the same on
@@ -69,15 +69,15 @@ const SONNET: GeneratorConfig = { model: "claude-sonnet-5-6", thinking: "default
  */
 const GENERATORS: Record<string, GeneratorConfig> = {
   G1: { ...SONNET, promptRules: "before-acc1" },
-  G1b: { ...SONNET },
-  G2: { ...SONNET, thinking: "adaptive", effort: "xhigh" },
-  G3: { model: "claude-opus-5-5", thinking: "default", effort: "low" },
+  G1b: SONNET,
+  G2: { ...SONNET, effort: "xhigh" },
+  G3: { model: "claude-opus-5-5", effort: "low" },
   G4: PRODUCTION_GENERATOR,
 };
 
 const CHECKERS: Record<string, ReviewerConfig> = {
   C1: { ...SONNET, mode: "blind" },
-  C2: { model: "claude-opus-5-5", thinking: "default", effort: "low", mode: "blind" },
+  C2: { model: "claude-opus-5-5", effort: "low", mode: "blind" },
   C3: PRODUCTION_REVIEWER,
   // The same checker as C1, not blind: what one call that sees our answers catches.
   C1s: { ...SONNET, mode: "single" },
@@ -202,7 +202,7 @@ async function main() {
   for (const { gid, g, cids } of plan) {
     const e = briefs.reduce((sum, b) => sum + estimate(g, cids.map((c) => CHECKERS[c]), b.questions), 0);
     estimated += e;
-    console.log(`  ${gid} (${g.model}, effort ${g.effort ?? "default"}) + checkers ${cids.join(", ") || "none"}: ~$${e.toFixed(2)}`);
+    console.log(`  ${gid} (${g.model}, effort ${g.effort}) + checkers ${cids.join(", ") || "none"}: ~$${e.toFixed(2)}`);
   }
   console.log(`Estimated total: ~$${estimated.toFixed(2)} (pessimistic). Hard stop at $${BUDGET.toFixed(2)} of measured spend.`);
   if (DRY_RUN) return;

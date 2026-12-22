@@ -24,7 +24,6 @@ export type GeneratorConfig = ModelCallConfig & {
  */
 export const PRODUCTION_GENERATOR: GeneratorConfig = {
   model: "claude-opus-5-6",
-  thinking: "default",
   effort: "low",
 };
 
@@ -557,9 +556,6 @@ async function generateOnce(
   if (!toolUse || toolUse.type !== "tool_use") {
     // No tool call, and the turn ended of its own accord rather than being
     // cut off: the model chose not to answer rather than failing to.
-    //
-    // A safety classifier declining the brief reports "refusal" instead, and
-    // is handled above.
     if (message.stop_reason === "end_turn") {
       // GH4: only the tool's decline_reason is the model's word to the host.
       throw new ModelDeclinedError("", declineDetail(message));

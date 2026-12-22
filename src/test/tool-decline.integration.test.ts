@@ -50,7 +50,7 @@ function modelCallsToolWith(input: unknown) {
 
 /**
  * The 18 Sep live run: asked for private individuals' addresses, the model
- * did not refuse in any way the app could see. tool_choice forces the tool,
+ * did not refuse in any way the app could see. tool_choice then forced the tool,
  * so it called the tool with a substituted round titled "Know Your Trivia
  * Limits" and its refusal as the text of question one. That saved as a
  * successful pack, showed the user a quiz they did not ask for with an
