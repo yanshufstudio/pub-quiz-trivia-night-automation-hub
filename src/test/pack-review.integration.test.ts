@@ -49,7 +49,7 @@ function nineties(): GeneratedPack {
   };
 }
 
-const USAGE = { model: "claude-sonnet-5", inputTokens: 900, outputTokens: 2000, thinkingTokens: 500, durationMs: 1 };
+const USAGE = { model: "claude-sonnet-5-6", inputTokens: 900, outputTokens: 2000, thinkingTokens: 500, durationMs: 1 };
 
 function generates(pack: GeneratedPack, dropped = 0) {
   vi.mocked(generateQuizPack).mockResolvedValue({

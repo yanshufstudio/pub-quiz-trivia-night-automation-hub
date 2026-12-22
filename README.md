@@ -113,7 +113,7 @@ Claude. There's also a CLI seed script: `npm run db:seed`.
 ## Core flow
 
 1. **Generate** — `/create` sends a free-text brief to
-   `POST /api/packs/generate`, which calls Claude (via a forced tool call, so
+   `POST /api/packs/generate`, which calls Claude (via a strict tool call, so
    the response is schema-validated JSON) and persists the pack via Prisma.
    Validation degrades rather than rejects where the fix is obvious: a
    multiple-choice question with an unusable option set becomes free-text,

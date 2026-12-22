@@ -649,7 +649,8 @@ against `master` `80ca6fd` and PR #4 `d16a99f` — both SHAs have moved since.*
 - **The two ceilings add up, and the arithmetic is worth a second look.**
   Free and Pro are independent buckets, so worst-case daily exposure is
   `20 + 50` generations. At ACC5's measured cost for Opus 5.5 generating and
-  checking — about $0.075 a pack, $0.136 for five rounds of ten — that is
+  checking (5.6 has the same token prices) — about $0.075 a pack, $0.136 for
+  five rounds of ten — that is
   about **$5-9.50 a day, ~$160-290 a month** if both ceilings were used up
   every day; a pack whose every call ran to its 16k `max_tokens`, retried
   once, could cost about $1.40, or about $100 a day at the ceilings. The owner
@@ -1039,7 +1040,7 @@ New in the 2026-09-19 session:
 New in the 2026-09-18 session:
 
 - **Under forced tool use the model does not refuse — it complies wrongly.**
-  `generateQuizPack` sends `tool_choice: { type: "tool", name: ... }`, and a
+  `generateQuizPack` then sent `tool_choice: { type: "tool", name: ... }`, and a
   model handed a brief it will not write satisfies that contract rather than
   breaking it: it called the tool with a substituted quiz and its refusal
   written as the text of question one. No `stop_reason` says anything. If you

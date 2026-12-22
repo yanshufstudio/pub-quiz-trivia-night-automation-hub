@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { getAnthropicClient, isAnthropicCreditExhausted } from "@/lib/anthropic";
-import { callOptions, todayIso, usageOf, type CallUsage, type ModelCallConfig } from "@/lib/model-call";
+import { callOptions, schemaEnforcementFailed, todayIso, usageOf, type CallUsage, type ModelCallConfig } from "@/lib/model-call";
 import { degradeInvalidMultipleChoice, type GeneratedPack, type GeneratedQuestion } from "@/lib/quiz-schema";
 import { QUESTION_TYPE } from "@/lib/question-types";
 import { isLikelyCorrect } from "@/lib/scoring";
@@ -36,16 +36,14 @@ export type ReviewMode = "blind" | "single";
 export type ReviewerConfig = ModelCallConfig & { mode: ReviewMode };
 
 /**
- * ACC5's C2, Paul's pick (28 Sep): Opus 5.5 at low effort, blind. It caught
- * 73-94% of the errors in the Sonnet 5 packs against 27-60% for Sonnet 5 as
- * the checker, with no bad fixes on G2 or G3 output. Opus 5.5 refuses forced
- * tool choice, hence auto-strict.
+ * Opus 5.6 at low effort, blind (Paul, 21 Dec): ACC5's C2 with only the model
+ * changed. Opus 5.5 in the same configuration caught 73-94% of the errors in
+ * the Sonnet 5 packs against 27-60% for Sonnet 5 as the checker, with no bad
+ * fixes on G2 or G3 output (28 Sep).
  */
 export const PRODUCTION_REVIEWER: ReviewerConfig = {
-  model: "claude-opus-5-5",
-  thinking: "default",
+  model: "claude-opus-5-6",
   effort: "low",
-  toolMode: "auto-strict",
   mode: "blind",
 };
 
@@ -228,7 +226,9 @@ async function callTool(
   system: string,
   user: string,
   options: CallOptions,
-  usage: CallUsage[]
+  usage: CallUsage[],
+  minResendMs: number,
+  resent = false
 ): Promise<unknown> {
   let anthropic;
   try {
@@ -266,6 +266,15 @@ async function callTool(
   }
   usage.push(usageOf(message, config.model, Date.now() - started));
 
+  if (schemaEnforcementFailed(message)) {
+    // Sent once more if there is time: a failed second check costs the host
+    // every question the first one flagged.
+    const timeoutMs = options.timeoutMs === undefined ? undefined : options.timeoutMs - (Date.now() - started);
+    if (!resent && (timeoutMs === undefined || timeoutMs >= minResendMs)) {
+      return callTool(config, tool, system, user, { timeoutMs }, usage, minResendMs, true);
+    }
+    throw new ReviewFailedError("unusable_output", "review never matched its tool's schema", usage);
+  }
   if (message.stop_reason === "max_tokens" || message.stop_reason === "model_context_window_exceeded") {
     throw new ReviewFailedError("unusable_output", `review cut off (${message.stop_reason})`, usage);
   }
@@ -424,7 +433,8 @@ async function reviewSingle(
     system,
     JSON.stringify(questionsFor(pack, true)),
     options,
-    usage
+    usage,
+    MIN_REVIEW_MS
   );
   return { verdicts: parseVerdicts(input, usage), blindAnswers: {} };
 }
@@ -446,7 +456,7 @@ async function reviewBlind(
     `Mark anything that is not a quiz question. ${LANGUAGE_RULE} ${dateRule()}Call the ${BLIND_TOOL.name} tool ` +
     "once, covering every id.";
   const blind = parseBlind(
-    await callTool(config, BLIND_TOOL, blindSystem, JSON.stringify(questionsFor(pack, false)), options, usage),
+    await callTool(config, BLIND_TOOL, blindSystem, JSON.stringify(questionsFor(pack, false)), options, usage, MIN_REVIEW_MS),
     usage
   );
 
@@ -504,7 +514,7 @@ async function reviewBlind(
   let adjudicated: Verdict[];
   try {
     adjudicated = parseVerdicts(
-      await callTool(config, VERDICT_TOOL, adjudicateSystem, JSON.stringify(detail), { timeoutMs: remaining }, usage),
+      await callTool(config, VERDICT_TOOL, adjudicateSystem, JSON.stringify(detail), { timeoutMs: remaining }, usage, MIN_ADJUDICATION_MS),
       usage
     ).filter((v) => flaggedIds.has(v.id));
   } catch (err) {
@@ -521,7 +531,7 @@ async function reviewBlind(
   return { verdicts: [...verdicts, ...adjudicated, ...skipped], blindAnswers };
 }
 
-/** GH6: below this, the second call is not started; flagged questions are dropped. */
+/** GH6: below this, the second call is not started or sent again; flagged questions are dropped. */
 export const MIN_ADJUDICATION_MS = 10_000;
 
 export async function reviewPack(
@@ -550,7 +560,7 @@ export function reviewEnabled(): boolean {
   return (process.env.PACK_REVIEW ?? "").trim().toLowerCase() !== "off";
 }
 
-/** Below this, a review would be cut off by the route's own ceiling. */
+/** Below this, a review is not started or sent again: the route's own ceiling would cut it off. */
 export const MIN_REVIEW_MS = 30_000;
 
 export type ReviewedForSaving = {

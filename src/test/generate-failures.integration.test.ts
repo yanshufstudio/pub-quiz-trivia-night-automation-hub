@@ -150,7 +150,7 @@ describe("POST /api/packs/generate — failure mapping", () => {
     const err = new IncompletePackError("short pack", "The pack came back incomplete. Please generate again.");
     Object.assign(err, {
       attempts: 2,
-      usage: { model: "claude-opus-5-5", inputTokens: 1800, outputTokens: 4200, thinkingTokens: 0, durationMs: 61000 },
+      usage: { model: "claude-opus-5-6", inputTokens: 1800, outputTokens: 4200, thinkingTokens: 0, durationMs: 61000 },
     });
     vi.mocked(generateQuizPack).mockRejectedValue(err);
 
@@ -158,7 +158,7 @@ describe("POST /api/packs/generate — failure mapping", () => {
 
     expect(info).toHaveBeenCalledWith(
       expect.stringMatching(
-        /^pack-generation-failed: error=IncompletePackError gen_model=claude-opus-5-5 gen_in=1800 gen_out=4200 gen_thinking=0 gen_ms=61000 gen_attempts=2$/
+        /^pack-generation-failed: error=IncompletePackError gen_model=claude-opus-5-6 gen_in=1800 gen_out=4200 gen_thinking=0 gen_ms=61000 gen_attempts=2$/
       )
     );
     info.mockRestore();
@@ -199,7 +199,7 @@ describe("POST /api/packs/generate — failure mapping", () => {
       droppedQuestions: 0,
       droppedRounds: 0,
       truncated: false,
-      usage: { model: "claude-sonnet-5", inputTokens: 1, outputTokens: 1, thinkingTokens: null, durationMs: 1 },
+      usage: { model: "claude-sonnet-5-6", inputTokens: 1, outputTokens: 1, thinkingTokens: null, durationMs: 1 },
       attempts: 1,
       surplusQuestions: 0,
     });
@@ -228,7 +228,7 @@ describe("POST /api/packs/generate — failure mapping", () => {
       droppedQuestions: 1,
       droppedRounds: 0,
       truncated: true,
-      usage: { model: "claude-sonnet-5", inputTokens: 1, outputTokens: 1, thinkingTokens: null, durationMs: 1 },
+      usage: { model: "claude-sonnet-5-6", inputTokens: 1, outputTokens: 1, thinkingTokens: null, durationMs: 1 },
       attempts: 1,
       surplusQuestions: 0,
     });
