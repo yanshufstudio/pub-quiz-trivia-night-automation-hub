@@ -30,30 +30,27 @@ import { BrandMark } from "@/components/BrandMark";
  * lowercase domain under a camel-cased mark is the oldest convention on the
  * web and reads as one name, not two.
  *
- * Sizes off font-size only. `glow` adds the sign's halo — reserved for the
- * homepage hero; on ordinary chrome the colour alone is enough. The halo sits
- * on the amber half only, since that is the part that is meant to be lit.
+ * Sizes off font-size only. Below md the link's padding makes it a
+ * 44px target; the negative margins stop that moving the sign.
  */
 export function Wordmark({
   href,
   className = "",
-  glow = false,
 }: {
   href?: string;
   className?: string;
-  glow?: boolean;
 }) {
   const inner = (
     <>
       <BrandMark className="text-[1.1em]" />
       <span className="font-serif leading-none text-stage-fg">
-        Trivia<span className={`text-gold ${glow ? "sign-glow" : ""}`}>Foundry</span>
+        Trivia<span className="text-gold">Foundry</span>
       </span>
     </>
   );
   const classes = `inline-flex items-center gap-[0.45em] ${className}`;
   return href ? (
-    <Link href={href} className={classes} aria-label="TriviaFoundry home">
+    <Link href={href} className={`${classes} max-md:-mt-3.5 max-md:-mb-2 max-md:pt-3.5 max-md:pb-2`} aria-label="TriviaFoundry home">
       {inner}
     </Link>
   ) : (
