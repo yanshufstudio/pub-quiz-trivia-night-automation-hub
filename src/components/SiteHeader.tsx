@@ -63,7 +63,7 @@ export function SiteHeader() {
           md leaves 36px of slack. The cost is that between ~732 and 767px the
           header stacks although one row would just fit: taller there, never
           lopsided. e2e/header-layout.spec.ts pins both sides of md. */}
-      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-5 py-3.5 max-md:justify-center">
+      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-5 py-3.5 max-md:justify-center max-md:gap-y-3.5">
         <Wordmark href="/" className="text-[1.35rem]" />
         {/* flex-wrap here too: with an email in the row, five items cannot
             share one line on a 320px phone, so the account corner drops
@@ -76,11 +76,10 @@ export function SiteHeader() {
             -my-1.5 lets the extra 12px reach into the header's own padding
             instead of pushing the header open, so on one row the header is
             exactly as tall as before and every word sits where it did; only
-            the part you can press grew. gap-y-1.5 above matches it, so on a
-            phone, where the nav wraps under the sign, the targets meet the
-            sign's line without overlapping it. So the header grows only where
-            the row wraps: 2px for that gap, plus 12px more on a phone, where
-            the account corner is a second line of targets, 48px instead of 36.
+            the part you can press grew. Below md, where the nav
+            wraps under the sign, max-md:gap-y-3.5 leaves room for that and for
+            the 8px the sign's own target reaches down (see Wordmark), so the
+            two never overlap.
 
             AccountNav holds Sign in / Sign out to the same floor, and its
             pending placeholder to the same 48px, so the row does not move
