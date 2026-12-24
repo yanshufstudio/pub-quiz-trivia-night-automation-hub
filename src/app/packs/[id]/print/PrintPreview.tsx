@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeftIcon } from "@/components/icons";
 import type { Pack, Question } from "@/lib/api-types";
@@ -9,10 +9,16 @@ import { toLanguage } from "@/i18n";
 import { LanguageProvider, useT } from "@/i18n/react";
 
 function OptionsLine({ question }: { question: Question }) {
+  const t = useT();
   if (question.type !== "MULTIPLE_CHOICE" || question.options.length === 0) return null;
   return (
     <p className="mt-1 ms-6 text-sm text-muted">
-      {question.options.map((o, i) => `${String.fromCharCode(65 + i)}) ${o}`).join("   ")}
+      {question.options.map((option, i) => (
+        <Fragment key={i}>
+          {i > 0 ? "   " : null}
+          {t("common.optionLetters")[i]}) <span dir={t.dirOf(option)}>{option}</span>
+        </Fragment>
+      ))}
     </p>
   );
 }
@@ -59,7 +65,7 @@ function Sheets({ pack }: { pack: Pack }) {
             href={`/packs/${pack.id}`}
             className="group inline-flex min-h-11 items-center gap-1.5 text-sm text-foreground/75 hover:text-foreground"
           >
-            <ArrowLeftIcon className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-1" />
+            <ArrowLeftIcon className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-1 rtl:group-hover:translate-x-1" />
             {t("print.backToEditor")}
           </Link>
           <h1 className="mt-1 font-serif text-2xl font-semibold tracking-tight">{t("print.title")}</h1>
@@ -93,7 +99,9 @@ function Sheets({ pack }: { pack: Pack }) {
       <article className="paper-sheet mx-auto min-h-[1100px] w-[min(100%-1.5rem,794px)] px-10 py-12 sm:px-14 print:min-h-0 print:py-0">
         <header className="border-b-2 border-foreground pb-4">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber">{t(`print.sheets.${tab}`)}</p>
-          <h2 className="mt-2 font-serif text-3xl font-bold tracking-tight">{pack.title}</h2>
+          <h2 className="mt-2 font-serif text-3xl font-bold tracking-tight">
+            <span dir={t.dirOf(pack.title)}>{pack.title}</span>
+          </h2>
           <p className="mt-1 text-sm text-muted">
             {tab === "questions"
               ? t("print.teamNameLine")
@@ -140,7 +148,9 @@ function ScriptLayout({ pack }: { pack: Pack }) {
           <h3 className="break-after-avoid font-serif text-2xl font-bold">
             {t("print.roundTitle", { round: round.index + 1, title: round.title })}
           </h3>
-          <p className="break-after-avoid text-sm italic text-muted">{round.category}</p>
+          <p className="break-after-avoid text-sm italic text-muted">
+            <span dir={t.dirOf(round.category)}>{round.category}</span>
+          </p>
           <Cue>{t("print.cueRound")}</Cue>
           <ol className="mt-4 space-y-5">
             {round.questions.map((question) => (
@@ -148,7 +158,7 @@ function ScriptLayout({ pack }: { pack: Pack }) {
                 <div className="flex items-start justify-between gap-4">
                   <p>
                     <span className="me-2 font-bold">{question.index + 1}.</span>
-                    {question.text}
+                    <span dir={t.dirOf(question.text)}>{question.text}</span>
                   </p>
                   <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-muted">
                     {t("common.pts", { count: question.points })}
@@ -179,7 +189,9 @@ function AnswerLayout({ pack }: { pack: Pack }) {
           <h3 className="break-after-avoid font-serif text-xl font-bold">
             {t("print.roundTitle", { round: round.index + 1, title: round.title })}
           </h3>
-          <p className="break-after-avoid mb-3 text-sm italic text-muted">{round.category}</p>
+          <p className="break-after-avoid mb-3 text-sm italic text-muted">
+            <span dir={t.dirOf(round.category)}>{round.category}</span>
+          </p>
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-foreground text-start text-xs uppercase tracking-wide whitespace-nowrap text-muted">
@@ -194,7 +206,7 @@ function AnswerLayout({ pack }: { pack: Pack }) {
                 <tr key={question.id} className="break-inside-avoid border-b border-line align-top">
                   <td className="py-2.5 font-semibold">{question.index + 1}</td>
                   <td className="py-2.5 pe-4 text-muted">
-                    {question.text}
+                    <span dir={t.dirOf(question.text)}>{question.text}</span>
                     {question.hasMedia ? (
                       // eslint-disable-next-line @next/next/no-img-element -- our own API route, not a next/image-optimizable asset
                       <img
@@ -204,7 +216,9 @@ function AnswerLayout({ pack }: { pack: Pack }) {
                       />
                     ) : null}
                   </td>
-                  <td className="py-2.5 font-semibold text-emerald-800">{question.answer}</td>
+                  <td className="py-2.5 font-semibold text-emerald-800">
+                    <span dir={t.dirOf(question.answer)}>{question.answer}</span>
+                  </td>
                   <td className="py-2.5 text-end tabular-nums">{question.points}</td>
                 </tr>
               ))}
@@ -225,14 +239,16 @@ function QuestionLayout({ pack }: { pack: Pack }) {
           <h3 className="break-after-avoid font-serif text-xl font-bold">
             {t("print.roundTitle", { round: round.index + 1, title: round.title })}
           </h3>
-          <p className="break-after-avoid mb-3 text-sm italic text-muted">{round.category}</p>
+          <p className="break-after-avoid mb-3 text-sm italic text-muted">
+            <span dir={t.dirOf(round.category)}>{round.category}</span>
+          </p>
           <ol className="space-y-5">
             {round.questions.map((question) => (
               <li key={question.id} className="break-inside-avoid">
                 <div className="flex items-start justify-between gap-4">
                   <p>
                     <span className="me-2 font-bold">{question.index + 1}.</span>
-                    {question.text}
+                    <span dir={t.dirOf(question.text)}>{question.text}</span>
                   </p>
                   <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-muted">
                     {t("common.pts", { count: question.points })}

@@ -14,7 +14,7 @@ import {
   type StoredTeam,
 } from "@/lib/team-session";
 import { readJoinCode } from "@/lib/join-url";
-import { errorText, getT, toLanguage, type Translator } from "@/i18n";
+import { errorText, getT, offeredLanguages, toLanguage, type Translator, type Language } from "@/i18n";
 import { LanguageProvider, useT } from "@/i18n/react";
 import { questionMediaUrl } from "@/lib/question-media-url";
 import type { RoundTeamState, ScoreboardRow, SessionQuestion, TeamSessionState } from "@/lib/api-types";
@@ -81,13 +81,30 @@ export function TeamPortal() {
   const endedRef = useRef(false);
   const pollsStarted = useRef(0);
   const newestApplied = useRef(0);
-  // The game's language once a poll has said it; the page's until then (the
-  // join form belongs to no game yet).
-  const t = state ? getT(toLanguage(state.language)) : pageT;
+  // The language of the game whose code is in the join form.
+  const [codeLanguage, setCodeLanguage] = useState<Language | null>(null);
+  // The game's language once a poll has said it, or its code has; the page's
+  // until then.
+  const t = state ? getT(toLanguage(state.language)) : codeLanguage ? getT(codeLanguage) : pageT;
   const tRef = useRef(t);
   useEffect(() => {
     tRef.current = t;
   }, [t]);
+
+  useEffect(() => {
+    if (code.length < 5 || offeredLanguages().length < 2) return;
+    let cancelled = false;
+    fetch(`/api/sessions/${code}/display`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((game: { language: string } | null) => {
+        if (!cancelled) setCodeLanguage(game ? toLanguage(game.language) : null);
+      })
+      // Offline or a wrong code: pressing Join says so. This only picks the words.
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [code]);
 
   // Back to the join form, for the game in the URL if there is one, with no
   // team name carried over from the game being left.
@@ -305,6 +322,7 @@ export function TeamPortal() {
                 autoCorrect="off"
                 spellCheck={false}
                 placeholder="AB3K7"
+                dir="ltr"
                 className="mt-2 h-14 w-full rounded-xl border border-white/15 bg-white px-4 font-mono text-2xl tracking-[0.28em] text-stage outline-none focus:ring-2 focus:ring-gold"
                 required
               />
@@ -316,6 +334,7 @@ export function TeamPortal() {
                 onChange={(e) => setName(e.target.value)}
                 maxLength={40}
                 placeholder={t("team.namePlaceholder")}
+                dir={t.dirOf(name)}
                 className="mt-2 h-14 w-full rounded-xl border border-white/15 bg-white px-4 text-lg text-stage outline-none focus:ring-2 focus:ring-gold"
                 required
               />
@@ -340,7 +359,9 @@ export function TeamPortal() {
     <div className="flex min-h-dvh flex-col bg-stage px-5 py-6 text-stage-fg">
       <header className="mx-auto flex w-full max-w-md items-start justify-between gap-3">
         <div>
-          <p className="text-xs uppercase tracking-[0.18em] text-gold">{stored.teamName}</p>
+          <p className="text-xs uppercase tracking-[0.18em] text-gold">
+            <span dir={t.dirOf(stored.teamName)}>{stored.teamName}</span>
+          </p>
           <p className="mt-1 font-mono text-lg tracking-[0.16em]">{stored.code}</p>
         </div>
         <div className="flex flex-col items-end gap-2">

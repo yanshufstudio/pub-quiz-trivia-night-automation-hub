@@ -2,7 +2,7 @@
 
 Every word on the app's screens lives in a message file under
 `src/i18n/messages/`. English (`en.json`) is the reference. A new language is a
-new file plus one line, and nothing else.
+new file plus one line, and, for a new alphabet, a font.
 
 ## Steps
 
@@ -12,6 +12,8 @@ new file plus one line, and nothing else.
    - `name`: the language's name in that language, as the desk switch shows it ("עברית").
    - `dir`: `"ltr"` or `"rtl"`.
    - `intl`: the Intl locale for numbers, dates, plurals and lists (`"he-IL"`).
+   - `script`: the Unicode script it is written in (`"Hebrew"`, `"Latin"`). A new
+     pack's language is recognised by it.
 3. Translate every message. Keep each `{placeholder}` exactly as it is. A
    placeholder is a team name, a score or a link, and the sentence must keep it.
 4. Give each count the plural forms the language needs. A count message is an
@@ -26,19 +28,38 @@ new file plus one line, and nothing else.
    export const MESSAGES = { en, he };
    ```
 
-6. Run `npm test`. `src/i18n/messages.test.ts` checks every file against
+6. If the fonts in `src/fonts` lack its letters, add one there and in
+   `src/app/layout.tsx`, limited to those letters by `unicode-range`, and list it
+   first in `globals.css`, as the two Hebrew ones are.
+7. To merge it before a native reader has checked it, add its code to
+   `UNRELEASED` in `src/i18n/index.ts`. See "Releasing a language" below.
+8. Run `npm test`. `src/i18n/messages.test.ts` checks every file against
    English: the same keys and no extras, the same placeholders, a plural object
    wherever English has one, and a valid `meta` block.
 
-That is all. Once there are two languages, the host desk's menu shows its
-"Desk language" switch by itself.
+That is all. Once two languages are on offer, the host desk's menu shows its
+"Desk language" switch, and the pack editor its "Game language", by themselves.
+
+## Releasing a language
+
+A language in `UNRELEASED` cannot be chosen, is never detected, and is refused by
+the import and pack routes. To try one, run the app with
+`NEXT_PUBLIC_PREVIEW_LANGUAGES=on` (read at build time, so a deployment needs a
+new build). Releasing it is taking its code off the list.
+
+Hebrew is on the list. Before it comes off, a native reader should check
+`he.json` and `src/test/hebrew-marking.json`, and `/faq`, which says what the
+printed sheets and packs support, needs its wording changed.
 
 ## How a language is chosen
 
 - **A game** speaks its pack's language. `QuizPack.language` defaults to `"en"`.
   A session copies it when the game starts and keeps it, so the host desk, the
-  team phones, the TV and the print sheets all use one language. Nothing sets a
-  pack's language yet. Pack export and import do not carry it either.
+  team phones, the TV and the print sheets all use one language. A new pack's
+  language is recognised from its text, or comes with an imported file. The
+  host can change it in the editor. A pack file carries it as `language`.
+- **The join form** is in the page's language until the code is in, then the
+  game's.
 - **The host desk** can switch to another language on that device only, per
   game. The pick is kept in local storage (`readDeskLanguage` and
   `writeDeskLanguage` in `src/lib/host-session.ts`).
@@ -57,6 +78,8 @@ That is all. Once there are two languages, the host desk's menu shows its
 - API errors are `{ error, code, params? }` (`apiError` in
   `src/lib/api-error.ts`). A screen shows `errorText(t, data, fallbackKey)`,
   which is the message for `errors.<code>` in its language.
+- Text a pack or a team wrote gets `dir={t.dirOf(text)}`, on an inline element
+  so that it stays on the side the rest of the screen reads from.
 - Use logical classes (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`,
   `text-start`, `text-end`), never `left` or `right`. `<html lang dir>` follows
   the active language.

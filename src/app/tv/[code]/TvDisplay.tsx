@@ -246,10 +246,11 @@ function Lobby({ state }: { state: RoundDisplayState }) {
 }
 
 function TeamNames({ teams }: { teams: RoundDisplayState["teams"] }) {
+  const t = useT();
   return (
     <ul className="mt-12 flex max-h-[220px] flex-wrap gap-4 overflow-hidden">
       {teams.map((team) => (
-        <li key={team.name} dir="auto" className="rounded-full bg-white/10 px-6 py-2 text-[32px]">
+        <li key={team.name} dir={t.dirOf(team.name)} className="rounded-full bg-white/10 px-6 py-2 text-[32px]">
           {team.name}
         </li>
       ))}
@@ -307,6 +308,7 @@ function Dots({ asked, total }: { asked: number; total: number }) {
 }
 
 function BigQuestion({ code, question }: { code: string; question: RoundQuestionView | null }) {
+  const t = useT();
   if (!question) return null;
   return (
     <div className="mt-10 flex min-h-0 flex-1 gap-12">
@@ -320,8 +322,8 @@ function BigQuestion({ code, question }: { code: string; question: RoundQuestion
           <ul className="mt-10 grid grid-cols-2 gap-6">
             {question.options.map((option, i) => (
               <li key={option} className="flex gap-4 rounded-2xl bg-white/10 px-8 py-5 text-[44px]">
-                <span className="font-semibold text-gold">{String.fromCharCode(65 + i)}</span>
-                <span dir="auto" className="min-w-0">
+                <span className="font-semibold text-gold">{t("common.optionLetters")[i]}</span>
+                <span dir={t.dirOf(option)} className="min-w-0">
                   {option}
                 </span>
               </li>
@@ -378,8 +380,8 @@ function Reveal({ state }: { state: RoundDisplayState }) {
               <span className="shrink-0 font-semibold text-gold">{t("common.questionShort", { question: q.index + 1 })}</span>
               <span className="min-w-0 flex-1">
                 <QuestionText as="span" text={q.text} className="block text-start text-stage-muted" />
-                <span dir="auto" className="block font-semibold">
-                  {q.answer}
+                <span className="block font-semibold">
+                  <span dir={t.dirOf(q.answer ?? "")}>{q.answer}</span>
                 </span>
               </span>
             </li>
@@ -401,7 +403,7 @@ function Reveal({ state }: { state: RoundDisplayState }) {
         className={`mt-10 font-serif leading-[1.1] text-start ${questionSize(question.text)}`}
       />
       <p className="mt-12 rounded-3xl bg-emerald-500/20 px-10 py-8 text-[72px] font-semibold text-emerald-100">
-        <span dir="auto">{question.answer}</span>
+        <span dir={t.dirOf(question.answer ?? "")}>{question.answer}</span>
       </p>
     </div>
   );
@@ -420,8 +422,8 @@ function ScoreboardScreen({ state, rows }: { state: RoundDisplayState; rows: Sco
           {rows.map((row) => (
             <li key={row.teamId} className="flex items-center gap-6 rounded-2xl bg-white/10 px-8 text-[40px]">
               <span className="w-16 shrink-0 font-semibold tabular-nums text-gold">{rankOf(rows, row.teamId)}</span>
-              <span dir="auto" className="min-w-0 flex-1 truncate">
-                {row.name}
+              <span className="min-w-0 flex-1 truncate">
+                <span dir={t.dirOf(row.name)}>{row.name}</span>
               </span>
               <span className="shrink-0 font-semibold tabular-nums">{row.score}</span>
             </li>

@@ -194,6 +194,7 @@ export function CreateWizard({ upgraded = false }: { upgraded?: boolean }) {
               onChange={(e) => setPrompt(e.target.value)}
               rows={8}
               maxLength={2000}
+              dir="auto"
               className="mt-2 w-full rounded-xl border border-line bg-white px-4 py-3 text-base leading-relaxed outline-none focus:ring-2 focus:ring-amber"
               required
             />

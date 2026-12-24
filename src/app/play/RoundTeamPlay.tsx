@@ -74,7 +74,7 @@ export function RoundTeamPlay({
   if (state.status === "LOBBY") {
     return (
       <div className="flex flex-1 flex-col">
-        <h2 className="font-serif text-3xl font-semibold" dir="auto">
+        <h2 className="font-serif text-3xl font-semibold" dir={t.dirOf(t("team.youreIn", { team: state.teamName }))}>
           {t("team.youreIn", { team: state.teamName })}
         </h2>
         <p className="mt-3 text-lg text-stage-muted">{t("team.waitingForHost")}</p>
@@ -101,7 +101,7 @@ export function RoundTeamPlay({
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold" dir="auto">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold" dir={t.dirOf(t("common.roundN", { round: state.roundNumber }))}>
           {[t("common.roundN", { round: state.roundNumber }), state.round?.title].filter((part) => part != null).join(t("common.partsSeparator"))}
         </p>
         {open ? <RoundCountdown countdown={state.countdown} serverNow={state.serverNow} /> : null}
@@ -110,7 +110,7 @@ export function RoundTeamPlay({
       {state.sitsOutRound ? (
         // Joined after the round closed: nothing of it to show, only when to play.
         <p className="mt-4 rounded-2xl bg-white/5 px-4 py-4 text-lg font-semibold">
-          <span dir="auto">{t("team.youreIn", { team: state.teamName })}</span>{" "}
+          <span dir={t.dirOf(t("team.youreIn", { team: state.teamName }))}>{t("team.youreIn", { team: state.teamName })}</span>{" "}
           {state.roundNumber < state.totalRounds
             ? t("team.playFromRound", { round: state.roundNumber + 1 })
             : t("team.lastRound")}
@@ -214,7 +214,7 @@ function QuestionCard({
                   saved?.text === option ? "border-gold bg-gold text-stage" : "border-white/15 bg-white text-stage"
                 }`}
               >
-                <span dir="auto">{option}</span>
+                <span dir={t.dirOf(option)}>{option}</span>
               </button>
             ))}
           </div>
@@ -230,7 +230,7 @@ function QuestionCard({
               aria-label={t("team.answerTo", { label })}
               value={value}
               maxLength={500}
-              dir="auto"
+              dir={t.dirOf(value)}
               onChange={(e) => onDraft(e.target.value)}
               className="h-12 min-w-0 flex-1 rounded-xl border border-white/15 bg-white px-3 text-lg text-stage outline-none focus:ring-2 focus:ring-gold"
             />
@@ -244,7 +244,7 @@ function QuestionCard({
           </form>
         )
       ) : saved ? (
-        <p className="mt-3 text-lg">{t.rich("team.youSaid", { answer: <span dir="auto">{saved.text}</span> })}</p>
+        <p className="mt-3 text-lg">{t.rich("team.youSaid", { answer: <span dir={t.dirOf(saved.text)}>{saved.text}</span> })}</p>
       ) : revealed ? null : (
         // Once revealed, the verdict below says "No answer"; saying it here too doubled it.
         <p className="mt-3 text-lg">
@@ -281,7 +281,7 @@ function QuestionCard({
               : t("team.noAnswer")}
           </p>
           <p className="mt-1 text-lg font-semibold">
-            {t.rich("team.answer", { answer: <span dir="auto">{question.answer}</span> })}
+            {t.rich("team.answer", { answer: <span dir={t.dirOf(question.answer ?? "")}>{question.answer}</span> })}
           </p>
         </div>
       ) : null}
