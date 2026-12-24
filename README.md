@@ -48,7 +48,8 @@ throwaway DB and dev server, so it never touches `prisma/dev.db`).
 ```bash
 npm install
 cp .env.example .env   # then fill in ANTHROPIC_API_KEY
-npx prisma migrate dev
+npx prisma generate
+npm run db:deploy
 npm run dev
 ```
 
@@ -69,7 +70,8 @@ purely through environment variables — no code changes:
   Create one with [Turso](https://turso.tech) (`turso db create <name>`),
   then set `DATABASE_URL` to its `libsql://...` URL and `DATABASE_AUTH_TOKEN`
   to a token from `turso db tokens create <name>`. Run
-  `npx prisma migrate deploy` once against that URL before first traffic.
+  `npm run db:deploy` once against that URL before first traffic (Prisma 7's own
+  `migrate deploy` refuses a `libsql://` URL). `npm run build` runs it too.
 - **Rate limiting**: set `UPSTASH_REDIS_REST_URL` and
   `UPSTASH_REDIS_REST_TOKEN` (from a free database at
   [Upstash](https://console.upstash.com)) and `src/lib/rate-limit.ts`
