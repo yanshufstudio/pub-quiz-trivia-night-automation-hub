@@ -106,6 +106,15 @@ breaking config change.
   on its own sends no subscription event, so a refund is always paired with an
   immediate cancel of the subscription, which is what switches Pro off.
 
+- **Deletion requests**: nothing in the app deletes an account; `/privacy` asks
+  for an email. Use `npm run delete-account -- <email>` with the environment of
+  the deployment the account is on (it only reports until you add `--confirm`).
+  It cancels the Paddle subscription immediately and will not delete the account
+  until Paddle reports nothing live, so a subscriber takes two runs. Do not
+  delete the rows by hand: that leaves the subscription charging. It makes no
+  refund; those follow `/refunds`. `PADDLE_API_KEY` needs permission to read
+  customers and to read and write subscriptions.
+
 No API key yet? `POST /api/packs/seed` creates a small static demo pack so you
 can exercise the editor, Print preview, and live session flow without calling
 Claude. There's also a CLI seed script: `npm run db:seed`.
