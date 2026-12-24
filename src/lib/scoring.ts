@@ -73,6 +73,36 @@ function withDigits(normalized: string): string {
   return out.join(" ");
 }
 
+const HEBREW = /\p{Script=Hebrew}/u;
+const FINAL_LETTERS: Record<string, string> = { ך: "כ", ם: "מ", ן: "נ", ף: "פ", ץ: "צ" };
+/** One prefix letter (the, and, in, to, from, that, as), or two that go together. */
+const HEBREW_PREFIXES = [/^[הובלמשכ]/, /^(?:[וש][הבלמכ]|מה|כש)/];
+
+/** Final letters as their ordinary form, and no spaces: a hyphen or maqaf goes
+ * with the punctuation, so "בן-גוריון" and "בן גוריון" differ only by a space. */
+const foldHebrew = (normalized: string) =>
+  normalized.replace(/[ךםןףץ]/g, (letter) => FINAL_LETTERS[letter]).replace(/ /g, "");
+
+/** The answer without its prefix. At least three characters must be left, or
+ * "כלב" (dog) would be "לב" (heart); two are enough after "ה" (the). */
+function withoutHebrewPrefix(normalized: string): string[] {
+  return HEBREW_PREFIXES.flatMap((prefix) => {
+    const letters = prefix.exec(normalized)?.[0];
+    if (!letters || normalized.split(" ")[0].length - letters.length < 2) return [];
+    const rest = foldHebrew(normalized.slice(letters.length));
+    return rest.length >= (letters === "ה" ? 2 : 3) ? [rest] : [];
+  });
+}
+
+/** H1: a prefix comes off one side only, so "שלום" and "בלום" stay apart. */
+function sameInHebrew(a: string, b: string): boolean {
+  if (b === "" || !(HEBREW.test(a) || HEBREW.test(b))) return false;
+  const [foldedA, foldedB] = [foldHebrew(a), foldHebrew(b)];
+  return (
+    foldedA === foldedB || withoutHebrewPrefix(a).includes(foldedB) || withoutHebrewPrefix(b).includes(foldedA)
+  );
+}
+
 /** True when `submitted` normalizes to match `correct`, or any of the
  * question's host-approved `acceptableAnswers` — alternate spellings,
  * nicknames, or partial names ("7" for "Seven", "Leo" for "Leonardo
@@ -85,6 +115,8 @@ export function isLikelyCorrect(submitted: string, correct: string, acceptableAn
   // Hebrew quiz scored an empty answer box correct.
   if (normalizedSubmitted === "") return false;
   const submittedDigits = withDigits(normalizedSubmitted);
-  if (submittedDigits === withDigits(normalizeAnswer(correct))) return true;
-  return acceptableAnswers.some((answer) => withDigits(normalizeAnswer(answer)) === submittedDigits);
+  return [correct, ...acceptableAnswers].some((answer) => {
+    const digits = withDigits(normalizeAnswer(answer));
+    return digits === submittedDigits || sameInHebrew(submittedDigits, digits);
+  });
 }
