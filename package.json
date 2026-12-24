@@ -16,7 +16,8 @@
     "icons": "tsx scripts/render-icons.ts",
     "og": "tsx scripts/render-og.ts",
     "og:quiz": "tsx scripts/render-quiz-og.ts",
-    "eval:accuracy": "tsx scripts/eval-accuracy.ts"
+    "eval:accuracy": "tsx scripts/eval-accuracy.ts",
+    "delete-account": "tsx scripts/delete-account.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.123.0",
