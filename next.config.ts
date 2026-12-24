@@ -28,6 +28,46 @@ if (process.env.VERCEL_ENV === "production") {
   }
 }
 
+const isDev = process.env.NODE_ENV === "development";
+
+/**
+ * The part of the content security policy that is enforced: directives nothing
+ * on the site, or in Paddle.js, relies on. `frame-ancestors` repeats
+ * X-Frame-Options for the browsers that prefer it.
+ */
+const CSP_ENFORCED = "base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
+
+/**
+ * The whole policy, report-only: a browser logs what it would have blocked to
+ * its console and blocks nothing. It can be enforced (by sending this value as
+ * Content-Security-Policy instead of CSP_ENFORCED) once a real sandbox checkout
+ * on a preview logs no violation: Paddle publishes no list of the origins it
+ * needs, so the ones below were read out of the script it serves (24 Dec 2026).
+ *
+ * One policy for every path, because a client-side navigation keeps the policy
+ * of the page first loaded: Paddle allowed on /pricing alone would fail for
+ * anyone who arrived through the home page.
+ *
+ * - script-src 'unsafe-inline': Next's own inline scripts differ per page, and
+ *   the alternative, a nonce, makes every static page dynamic
+ *   (node_modules/next/dist/docs/01-app/02-guides/content-security-policy.md).
+ * - Paddle: paddle.js, its stylesheet and the checkout frame. Paddle.js also
+ *   loads ProfitWell, which posts to www2.profitwell.com. Live and sandbox are
+ *   both listed, as for `camera` below.
+ * - Development only: React's eval, and the analytics debug script. In
+ *   production Vercel serves analytics from this site's own origin.
+ */
+const CSP_REPORT_ONLY = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline' https://cdn.paddle.com https://public.profitwell.com${
+    isDev ? " 'unsafe-eval' https://va.vercel-scripts.com" : ""
+  }`,
+  "style-src 'self' 'unsafe-inline' https://cdn.paddle.com https://sandbox-cdn.paddle.com",
+  "connect-src 'self' https://www2.profitwell.com",
+  "frame-src https://buy.paddle.com https://sandbox-buy.paddle.com",
+  CSP_ENFORCED,
+].join("; ");
+
 /**
  * Response headers every path gets (L17).
  *
@@ -88,6 +128,8 @@ if (process.env.VERCEL_ENV === "production") {
  *   reconsider that type and decide something is a script.
  */
 const SECURITY_HEADERS = [
+  { key: "Content-Security-Policy", value: CSP_ENFORCED },
+  { key: "Content-Security-Policy-Report-Only", value: CSP_REPORT_ONLY },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
