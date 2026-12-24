@@ -7,6 +7,7 @@ import { PACK_FILE_FORMAT, PACK_FILE_VERSION, packFileSchema, type PackFile } fr
 import { MAX_PACK_FILE_BYTES } from "@/lib/pack-file-limits";
 import { rateLimit } from "@/lib/rate-limit";
 import { apiError } from "@/lib/api-error";
+import { isOffered } from "@/i18n";
 
 /**
  * Attaches each question's embedded `image` (a v2 file only — v1 has none)
@@ -150,8 +151,11 @@ export async function POST(req: NextRequest) {
 
   // The importer owns the copy — this is how a host turns a shared
   // (ownerless) pack, the demo one included, into one they can edit.
-  const { title, prompt, rounds } = parsed.data;
-  const pack = await createPackFromGenerated({ title, rounds }, prompt ?? `Imported pack: ${title}`, host.creator.id);
+  const { title, prompt, rounds, language } = parsed.data;
+  if (language !== undefined && !isOffered(language)) {
+    return NextResponse.json(apiError("packLanguageUnavailable"), { status: 400 });
+  }
+  const pack = await createPackFromGenerated({ title, rounds, language }, prompt ?? `Imported pack: ${title}`, host.creator.id);
   // A v1 file has no `image` field on any question, so this is a no-op for
   // one — the loop finds nothing to attach and returns immediately.
   await attachImportedMedia(pack.rounds, rounds);

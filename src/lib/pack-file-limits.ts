@@ -23,7 +23,10 @@ export const PACK_TOO_BIG_TO_EXPORT_MESSAGE = errorMessage("packTooBigToExport")
 
 export const PACK_TOO_BIG_TO_IMPORT_MESSAGE = errorMessage("packTooBigToImport");
 
-/** The longest question and answer, here so the editor's inputs (client), its
+/** The longest question and answer, and how many other accepted answers of what
+ * length, here so the editor's inputs (client), its
  * PATCH route and the pack-file schema (PACK_LIMITS) all stop at the same place. */
 export const QUESTION_TEXT_MAX = 2000;
 export const ANSWER_MAX = 500;
+export const ACCEPTABLE_ANSWER_MAX = 200;
+export const ACCEPTABLE_ANSWERS_MAX = 20;

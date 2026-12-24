@@ -119,6 +119,7 @@ describe("toPackFile", () => {
       id: "pack1",
       title: "Pack",
       prompt: "A brief",
+      language: "en",
       createdAt: "2026-09-07T00:00:00.000Z",
       rounds: [
         {
@@ -181,6 +182,7 @@ describe("toPackFile", () => {
       id: "pack1",
       title: "Pack",
       prompt: "",
+      language: "en",
       createdAt: "2026-09-07T00:00:00.000Z",
       rounds: [
         {
