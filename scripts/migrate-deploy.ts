@@ -1,8 +1,8 @@
-import "dotenv/config";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { createClient } from "@libsql/client";
+import { config } from "dotenv";
 
 /**
  * `npm run db:deploy`: applies pending migrations, as `prisma migrate deploy`
@@ -14,13 +14,23 @@ import { createClient } from "@libsql/client";
  * Prisma, it stops at a migration that failed half-way, and ignores applied
  * migrations this checkout does not have (another branch's, on the preview
  * database).
+ *
+ * Off Vercel it only touches a local file unless given `--remote`, so a
+ * hosted DATABASE_URL in someone's .env is never migrated by surprise.
  */
+// Read before .env is loaded: `vercel env pull` writes VERCEL=1 into it.
+const remoteAllowed = process.env.VERCEL === "1" || process.argv.includes("--remote");
+config({ quiet: true });
+
 const MIGRATIONS = path.resolve(__dirname, "../prisma/migrations");
 const url = process.env.DATABASE_URL ?? "file:./prisma/dev.db";
 
 const now = () => new Date().toISOString().replace("Z", "+00:00");
 
 async function main() {
+  if (!url.startsWith("file:") && !remoteAllowed) {
+    throw new Error("DATABASE_URL is not a local file. Nothing was changed. To migrate a hosted database, pass -- --remote.");
+  }
   const db = createClient({ url, authToken: process.env.DATABASE_AUTH_TOKEN });
 
   const tables = (
@@ -45,7 +55,10 @@ async function main() {
   );
   const failed = rows.find((row) => row.finished_at === null);
   if (failed) {
-    throw new Error(`${failed.migration_name} started and never finished. Repair the database by hand before deploying.`);
+    throw new Error(
+      `${failed.migration_name} started and never finished. By hand, undo what it changed and set its "rolled_back_at" ` +
+        `in _prisma_migrations to retry it, or complete it and set its "finished_at".`
+    );
   }
 
   const applied = new Set(rows.map((row) => row.migration_name));

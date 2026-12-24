@@ -70,8 +70,9 @@ purely through environment variables — no code changes:
   Create one with [Turso](https://turso.tech) (`turso db create <name>`),
   then set `DATABASE_URL` to its `libsql://...` URL and `DATABASE_AUTH_TOKEN`
   to a token from `turso db tokens create <name>`. Run
-  `npm run db:deploy` once against that URL before first traffic (Prisma 7's own
-  `migrate deploy` refuses a `libsql://` URL). `npm run build` runs it too.
+  `npm run db:deploy -- --remote` once against that URL before first traffic
+  (Prisma 7's own `migrate deploy` refuses a `libsql://` URL). Vercel builds run
+  it too; anywhere else, without `--remote`, it only touches a local file.
 - **Rate limiting**: set `UPSTASH_REDIS_REST_URL` and
   `UPSTASH_REDIS_REST_TOKEN` (from a free database at
   [Upstash](https://console.upstash.com)) and `src/lib/rate-limit.ts`

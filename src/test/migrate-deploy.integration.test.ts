@@ -11,7 +11,7 @@ const url = `file:${path.join(dir, "test.db")}`;
 let db: Client;
 
 const run = (command: string, databaseUrl = url) =>
-  execSync(command, { env: { ...process.env, DATABASE_URL: databaseUrl }, encoding: "utf8", stdio: "pipe" });
+  execSync(command, { env: { ...process.env, VERCEL: "", DATABASE_URL: databaseUrl }, encoding: "utf8", stdio: "pipe" });
 
 beforeAll(() => {
   run("npm run db:deploy");
@@ -37,6 +37,10 @@ describe("npm run db:deploy", () => {
   it("refuses a database whose last migration never finished", async () => {
     await db.execute(`UPDATE "_prisma_migrations" SET "finished_at" = NULL WHERE "migration_name" LIKE '%_add_language'`);
     expect(() => run("npm run db:deploy")).toThrow(/_add_language started and never finished/);
+  });
+
+  it("refuses a hosted database off Vercel, unless told --remote", () => {
+    expect(() => run("npm run db:deploy", "libsql://hosted.invalid")).toThrow(/Nothing was changed/);
   });
 
   it("refuses a database that has tables and no history", async () => {
