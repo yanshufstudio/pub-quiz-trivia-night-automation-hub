@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { PrismaLibSQL } from "@prisma/adapter-libsql";
+import { PrismaLibSql } from "@prisma/adapter-libsql";
 
 /**
  * `reviewNotes` is support data about a generated pack (ACC2) — which
@@ -20,7 +20,7 @@ const OMIT = { quizPack: { reviewNotes: true } } as const;
  * starts (see prisma.config.ts for the CLI side of this same change).
  */
 function createClient() {
-  const adapter = new PrismaLibSQL({
+  const adapter = new PrismaLibSql({
     url: process.env.DATABASE_URL ?? "file:./prisma/dev.db",
     authToken: process.env.DATABASE_AUTH_TOKEN,
   });

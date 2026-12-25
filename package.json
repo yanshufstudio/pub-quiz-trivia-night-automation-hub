@@ -4,13 +4,14 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && prisma migrate deploy && next build",
+    "build": "prisma generate && npm run db:deploy && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "load-test": "node scripts/load-test.mjs",
     "test:e2e": "playwright test",
+    "db:deploy": "tsx scripts/migrate-deploy.ts",
     "db:seed": "tsx prisma/seed.ts",
     "screenshots": "tsx scripts/capture-screenshots.ts",
     "icons": "tsx scripts/render-icons.ts",
@@ -23,14 +24,14 @@
     "@libsql/client": "^0.18.0",
     "@paddle/paddle-js": "^1.6.5",
     "@paddle/paddle-node-sdk": "^3.10.0",
-    "@prisma/adapter-libsql": "^6.19.3",
-    "@prisma/client": "6.19.3",
+    "@prisma/adapter-libsql": "^7.10.1",
+    "@prisma/client": "7.10.1",
     "@upstash/redis": "^1.38.4",
     "@vercel/analytics": "^2.0.1",
     "better-auth": "^1.7.18",
     "nanoid": "^6.0.1",
     "next": "16.4.6",
-    "prisma": "6.19.3",
+    "prisma": "7.10.1",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "react-qr-code": "^2.2.0",
@@ -48,10 +49,16 @@
     "dotenv": "^17.4.2",
     "eslint": "^9",
     "eslint-config-next": "16.3.8",
-    "happy-dom": "^20.14.5",
+    "happy-dom": "^21.0.4",
     "tailwindcss": "^4",
     "tsx": "^4.23.13",
     "typescript": "^5",
     "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "^3.22.1"
+    },
+    "mysql2": "^3.26.1"
   }
 }

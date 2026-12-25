@@ -84,7 +84,7 @@ export default async function globalSetup(config: FullConfig) {
   if (existsSync(dbPath)) rmSync(dbPath);
   if (existsSync(`${dbPath}-journal`)) rmSync(`${dbPath}-journal`);
 
-  execSync("npx prisma migrate deploy", {
+  execSync("npm run db:deploy", {
     cwd: path.resolve(__dirname, ".."),
     env: { ...process.env, DATABASE_URL: `file:${dbPath}` },
     stdio: "inherit",

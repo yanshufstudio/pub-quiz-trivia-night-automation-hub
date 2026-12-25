@@ -1069,7 +1069,7 @@ New in the 2026-09-15 sessions (recovered from `claude/zen-feynman-xtoljd`,
 which was never merged):
 
 - **`prisma generate` runs only in `build`, never on `install`**
-  (`package.json`: `"build": "prisma generate && prisma migrate deploy &&
+  (`package.json`: `"build": "prisma generate && npm run db:deploy &&
   next build"`, no `postinstall`). A fresh checkout of `claude/paddle-pro-3a`
   therefore gives ~17 bogus integration failures and 8 tsc errors
   (`Property 'paddleEvent' does not exist`) until you run `npx prisma
@@ -1103,8 +1103,7 @@ New in the second 2026-09-13 session:
   libSQL adapter in `prisma.config.ts` both `--shadow-database-url` and
   `--from-migrations` fail (`SQLITE_ERROR: no such table`). To generate a
   migration: diff **datamodel to datamodel** (`git show HEAD:prisma/schema.prisma`
-  against the working copy, both via `--from-schema-datamodel` /
-  `--to-schema-datamodel`), write the SQL by hand into
+  against the working copy, via `--from-schema` / `--to-schema`), write the SQL by hand into
   `prisma/migrations/<stamp>_<name>/migration.sql`, then apply it to a
   throwaway `DATABASE_URL=file:...` and read `sqlite_master` back.
 - **`*.vercel.app` is blocked by the sandbox egress proxy** — both `curl`
@@ -1151,7 +1150,7 @@ Still true from before:
   secret here was added `--sensitive`, and `vercel env pull` writes a
   placeholder. Anything needing a real generation runs against a deployment.
 - **Local `.env` `DATABASE_URL` resolves against the process cwd.** If `/packs`
-  500s with `no such table`, run `npx prisma migrate deploy`.
+  500s with `no such table`, run `npm run db:deploy`.
 - **`vercel ls` prints its table to stderr** — use `2>&1`, not `2>/dev/null`.
 - **`vercel logs <url>` streams only from the moment it starts** — open it
   before firing the request you want to see fail.
