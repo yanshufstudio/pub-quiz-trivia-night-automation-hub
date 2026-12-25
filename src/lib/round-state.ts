@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { apiError, type ErrorCode } from "@/lib/api-error";
 import { SESSION_STATUS } from "@/lib/session-state";
 
 /**
@@ -50,7 +51,7 @@ export type RoundActionInput = { action: RoundAction; seconds?: number; showAll?
 
 export type RoundPlan =
   | { ok: true; pin: Prisma.SessionWhereInput; data: Prisma.SessionUpdateManyMutationInput }
-  | { ok: false; error: string };
+  | { ok: false; error: string; code: ErrorCode };
 
 const { LOBBY, ROUND_OPEN, ROUND_MARKING, ROUND_REVEAL, ENDED } = SESSION_STATUS;
 
@@ -59,8 +60,8 @@ const IN_PLAY: string[] = [ROUND_OPEN, ROUND_MARKING, ROUND_REVEAL];
 
 const NO_COUNTDOWN = { countdownStartedAt: null, countdownSeconds: null };
 
-function refuse(error: string): RoundPlan {
-  return { ok: false, error };
+function refuse(code: ErrorCode): RoundPlan {
+  return { ok: false, ...apiError(code) };
 }
 
 /**
@@ -83,8 +84,8 @@ export function planRoundAction(
 
   switch (input.action) {
     case "start":
-      if (status !== LOBBY) return refuse("Quiz already started");
-      if (roundLengths.length === 0 || roundLengths[0] === 0) return refuse("This pack has no questions");
+      if (status !== LOBBY) return refuse("alreadyStarted");
+      if (roundLengths.length === 0 || roundLengths[0] === 0) return refuse("packHasNoQuestions");
       return {
         ok: true,
         pin: exact,
@@ -92,24 +93,24 @@ export function planRoundAction(
       };
 
     case "ask_next":
-      if (status !== ROUND_OPEN) return refuse("The round is not open");
-      if (askedCount >= length) return refuse("Every question in this round has been asked");
+      if (status !== ROUND_OPEN) return refuse("roundNotOpen");
+      if (askedCount >= length) return refuse("allAsked");
       // A countdown belongs to the question it was started on: carried over,
       // it showed "Time's up!" on the next one from the moment it was asked.
       return { ok: true, pin: exact, data: { askedCount: askedCount + 1, ...NO_COUNTDOWN } };
 
     case "close_round":
-      if (status !== ROUND_OPEN) return refuse("The round is not open");
-      if (askedCount < length) return refuse("Ask every question in the round before closing it");
+      if (status !== ROUND_OPEN) return refuse("roundNotOpen");
+      if (askedCount < length) return refuse("askAllFirst");
       return { ok: true, pin: exact, data: { status: ROUND_MARKING, ...NO_COUNTDOWN } };
 
     case "reveal_next":
-      if (status !== ROUND_MARKING && status !== ROUND_REVEAL) return refuse("Close the round before revealing");
-      if (revealedCount >= length) return refuse("Every answer in this round has been revealed");
+      if (status !== ROUND_MARKING && status !== ROUND_REVEAL) return refuse("closeBeforeReveal");
+      if (revealedCount >= length) return refuse("allRevealed");
       return { ok: true, pin: exact, data: { status: ROUND_REVEAL, revealedCount: revealedCount + 1 } };
 
     case "reveal_all":
-      if (status !== ROUND_MARKING && status !== ROUND_REVEAL) return refuse("Close the round before revealing");
+      if (status !== ROUND_MARKING && status !== ROUND_REVEAL) return refuse("closeBeforeReveal");
       return {
         ok: true,
         pin: within([ROUND_MARKING, ROUND_REVEAL]),
@@ -118,14 +119,14 @@ export function planRoundAction(
 
     case "show_scoreboard":
     case "hide_scoreboard":
-      if (!IN_PLAY.includes(status)) return refuse("The quiz is not under way");
+      if (!IN_PLAY.includes(status)) return refuse("notUnderWay");
       return { ok: true, pin: within(IN_PLAY), data: { scoreboardShown: input.action === "show_scoreboard" } };
 
     case "next_round":
       if (status !== ROUND_REVEAL || revealedCount < length) {
-        return refuse("Reveal every answer in this round before moving on");
+        return refuse("revealAllFirst");
       }
-      if (isLastRound) return refuse("That was the last round. Finish the quiz instead.");
+      if (isLastRound) return refuse("finishInstead");
       return {
         ok: true,
         pin: exact,
@@ -141,7 +142,7 @@ export function planRoundAction(
 
     case "finish":
       if (status !== ROUND_REVEAL || revealedCount < length || !isLastRound) {
-        return refuse("Reveal every answer in the last round before finishing");
+        return refuse("revealLastRoundFirst");
       }
       return { ok: true, pin: exact, data: { status: ENDED, ...NO_COUNTDOWN } };
 
@@ -151,8 +152,8 @@ export function planRoundAction(
       return { ok: true, pin: { status: { not: ENDED } }, data: { status: ENDED } };
 
     case "start_countdown":
-      if (status !== ROUND_OPEN) return refuse("A countdown can only run while the round is open");
-      if (!COUNTDOWN_CHOICES_SECONDS.some((s) => s === input.seconds)) return refuse("Invalid countdown length");
+      if (status !== ROUND_OPEN) return refuse("countdownNeedsOpenRound");
+      if (!COUNTDOWN_CHOICES_SECONDS.some((s) => s === input.seconds)) return refuse("badCountdown");
       return {
         ok: true,
         pin: within([ROUND_OPEN]),
@@ -160,12 +161,12 @@ export function planRoundAction(
       };
 
     case "clear_countdown":
-      if (status === ENDED) return refuse("The quiz has ended");
+      if (status === ENDED) return refuse("gameEnded");
       return { ok: true, pin: within([LOBBY, ...IN_PLAY]), data: { ...NO_COUNTDOWN } };
 
     case "set_tv_mode":
-      if (status === ENDED) return refuse("The quiz has ended");
-      if (typeof input.showAll !== "boolean") return refuse("Invalid TV mode");
+      if (status === ENDED) return refuse("gameEnded");
+      if (typeof input.showAll !== "boolean") return refuse("badTvMode");
       return { ok: true, pin: within([LOBBY, ...IN_PLAY]), data: { tvShowsAll: input.showAll } };
   }
 }

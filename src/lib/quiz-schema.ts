@@ -9,6 +9,8 @@ export const generatedQuestionFields = z.object({
   points: z.number().int().min(1).max(10).default(1),
   type: z.enum([QUESTION_TYPE.TEXT, QUESTION_TYPE.MULTIPLE_CHOICE]).default(QUESTION_TYPE.TEXT),
   options: z.array(z.string().min(1)).max(6).optional(),
+  /** Other answers to mark right: a Hebrew pack comes with some (H1). */
+  acceptableAnswers: z.array(z.string().min(1)).optional(),
 });
 
 // A multiple-choice question whose option set is unusable (too few

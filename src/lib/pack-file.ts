@@ -2,7 +2,7 @@ import { z } from "zod";
 import { degradeInvalidMultipleChoice, generatedQuestionFields, generatedRoundSchema } from "@/lib/quiz-schema";
 import type { Pack, Question, Round } from "@/lib/api-types";
 import { MEDIA_MIME } from "@/lib/media";
-import { ANSWER_MAX, QUESTION_TEXT_MAX } from "@/lib/pack-file-limits";
+import { ACCEPTABLE_ANSWER_MAX, ACCEPTABLE_ANSWERS_MAX, ANSWER_MAX, QUESTION_TEXT_MAX } from "@/lib/pack-file-limits";
 import { QUESTION_TYPE } from "@/lib/question-types";
 
 /**
@@ -20,6 +20,10 @@ import { QUESTION_TYPE } from "@/lib/question-types";
  * upload's body and gets exactly the same check, never a lighter one. A v1
  * file (no `image` anywhere) still reads: the field is optional, and a v1
  * file's literal `version: 1` still matches the schema below.
+ *
+ * `language` (H1) came later without a new version: it is optional, and a build
+ * that doesn't know it still reads every question. A file without one has its
+ * language read from its text.
  */
 export const PACK_FILE_FORMAT = "pub-quiz-pack";
 export const PACK_FILE_VERSION = 2;
@@ -42,7 +46,7 @@ export const PACK_LIMITS = {
   questionText: QUESTION_TEXT_MAX,
   answer: ANSWER_MAX,
   option: 300,
-  acceptableAnswer: 200,
+  acceptableAnswer: ACCEPTABLE_ANSWER_MAX,
   /**
    * How many alternates one question may carry.
    *
@@ -52,7 +56,7 @@ export const PACK_LIMITS = {
    * alternates, or one alternate longer than a tweet, could not then be saved from
    * the editor at all — the host got "Couldn't save" and no reason (M5).
    */
-  acceptableAnswersPerQuestion: 20,
+  acceptableAnswersPerQuestion: ACCEPTABLE_ANSWERS_MAX,
 } as const;
 
 const fileImageSchema = z.object({
@@ -85,6 +89,8 @@ export const packFileSchema = z.object({
   version: z.union([z.literal(1), z.literal(2)]),
   title: z.string().min(1).max(PACK_LIMITS.title),
   prompt: z.string().max(2000).optional(),
+  /** Checked against the languages on offer by the import route. */
+  language: z.string().max(35).optional(),
   rounds: z
     .array(
       generatedRoundSchema.extend({
@@ -110,12 +116,13 @@ type ExportableQuestion = Question & {
   media?: { mime: string; bytes: Uint8Array } | null;
 };
 
-export function toPackFile(pack: Omit<Pack, "rounds" | "language"> & { rounds: (Omit<Round, "questions"> & { questions: ExportableQuestion[] })[] }): PackFile {
+export function toPackFile(pack: Omit<Pack, "rounds"> & { rounds: (Omit<Round, "questions"> & { questions: ExportableQuestion[] })[] }): PackFile {
   return {
     format: PACK_FILE_FORMAT,
     version: PACK_FILE_VERSION,
     title: pack.title,
     prompt: pack.prompt || undefined,
+    language: pack.language,
     rounds: pack.rounds.map((round) => ({
       title: round.title,
       category: round.category,

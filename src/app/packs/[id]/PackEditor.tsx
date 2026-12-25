@@ -9,7 +9,7 @@ import { formatBytes, MAX_MEDIA_BYTES } from "@/lib/media-limits";
 import { ANSWER_MAX, QUESTION_TEXT_MAX } from "@/lib/pack-file-limits";
 import { SITE_URL } from "@/lib/site";
 import { UncheckedPackBanner } from "./UncheckedPackBanner";
-import { errorText, getT } from "@/i18n";
+import { errorText, getT, languageMeta, offeredLanguages, toLanguage, type Language } from "@/i18n";
 import { useT } from "@/i18n/react";
 
 /**
@@ -89,6 +89,9 @@ export function PackEditor({ pack, canEdit }: { pack: Pack; canEdit: boolean }) 
   );
   const [saved, setSaved] = useState<Record<string, Draft>>(() => ({ ...drafts }));
   const [status, setStatus] = useState<Record<string, "idle" | "saving" | "saved" | "error">>({});
+  const [language, setLanguage] = useState<Language>(toLanguage(pack.language));
+  const languages = offeredLanguages();
+  const { dirOf } = getT(language);
   const [starting, setStarting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -461,6 +464,25 @@ export function PackEditor({ pack, canEdit }: { pack: Pack; canEdit: boolean }) 
     }
   }
 
+  async function chooseLanguage(next: Language) {
+    const before = language;
+    setLanguage(next);
+    setError(null);
+    try {
+      const res = await fetch(`/api/packs/${pack.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ language: next }),
+      });
+      if (!res.ok) throw new Error(errorText(t, await res.json().catch(() => null), "editor.couldNotSetLanguage"));
+      // Coming back to this page must not show the language it was first loaded with.
+      router.refresh();
+    } catch (err) {
+      setLanguage(before);
+      setError(err instanceof Error ? err.message : t("editor.couldNotSetLanguage"));
+    }
+  }
+
   async function startSession() {
     setStarting(true);
     setError(null);
@@ -491,7 +513,9 @@ export function PackEditor({ pack, canEdit }: { pack: Pack; canEdit: boolean }) 
             <span className="px-2">/</span>
             {t("editor.editor")}
           </p>
-          <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight">{pack.title}</h1>
+          <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight">
+            <span dir={dirOf(pack.title)}>{pack.title}</span>
+          </h1>
           <p className="mt-2 text-sm text-muted">
             {t("common.rounds", { count: pack.rounds.length })} · {t("common.questions", { count: questionCount })}
           </p>
@@ -550,6 +574,26 @@ export function PackEditor({ pack, canEdit }: { pack: Pack; canEdit: boolean }) 
         </p>
       ) : null}
 
+      {canEdit && languages.length > 1 ? (
+        <div className="mt-6">
+          <label className="block">
+            <span className="text-sm font-semibold">{t("editor.language")}</span>
+            <select
+              value={language}
+              onChange={(e) => void chooseLanguage(e.target.value as Language)}
+              className="mt-1 block h-11 rounded-xl border border-line bg-white px-3 text-base"
+            >
+              {languages.map((lang) => (
+                <option key={lang} value={lang}>
+                  {languageMeta(lang).name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="mt-1 text-xs text-muted">{t("editor.languageHint")}</p>
+        </div>
+      ) : null}
+
       <div className="mt-8 space-y-8">
         {rounds.map((round, roundIndex) => (
           <section key={round.id} className="paper-sheet rounded-xl border border-line p-5 sm:p-6">
@@ -558,8 +602,12 @@ export function PackEditor({ pack, canEdit }: { pack: Pack; canEdit: boolean }) 
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber">
                   {t("common.roundN", { round: round.index + 1 })}
                 </p>
-                <h2 className="mt-1 text-xl font-semibold">{round.title}</h2>
-                <p className="text-sm text-muted">{round.category}</p>
+                <h2 className="mt-1 text-xl font-semibold">
+                  <span dir={dirOf(round.title)}>{round.title}</span>
+                </h2>
+                <p className="text-sm text-muted">
+                  <span dir={dirOf(round.category)}>{round.category}</span>
+                </p>
               </div>
               {canEdit ? (
               <div className="flex shrink-0 items-center gap-1.5">
@@ -683,6 +731,7 @@ export function PackEditor({ pack, canEdit }: { pack: Pack; canEdit: boolean }) 
                       <span className="sr-only">{t("editor.questionText")}</span>
                       <textarea
                         value={draft.text}
+                        dir={dirOf(draft.text)}
                         maxLength={QUESTION_TEXT_MAX}
                         onChange={(e) => updateDraft(question.id, { text: e.target.value })}
                         onBlur={() => saveQuestion(question.id)}
@@ -713,6 +762,7 @@ export function PackEditor({ pack, canEdit }: { pack: Pack; canEdit: boolean }) 
                             </label>
                             <input
                               value={option}
+                              dir={dirOf(option)}
                               onChange={(e) => updateOption(question.id, i, e.target.value)}
                               onBlur={() => saveQuestion(question.id)}
                               readOnly={!canEdit}
@@ -753,6 +803,7 @@ export function PackEditor({ pack, canEdit }: { pack: Pack; canEdit: boolean }) 
                           </span>
                           <input
                             value={draft.answer}
+                            dir={dirOf(draft.answer)}
                             maxLength={ANSWER_MAX}
                             onChange={(e) => updateDraft(question.id, { answer: e.target.value })}
                             onBlur={() => saveQuestion(question.id)}
@@ -789,6 +840,7 @@ export function PackEditor({ pack, canEdit }: { pack: Pack; canEdit: boolean }) 
                         </span>
                         <input
                           value={draft.acceptableAnswersText}
+                          dir={dirOf(draft.acceptableAnswersText)}
                           onChange={(e) => updateDraft(question.id, { acceptableAnswersText: e.target.value })}
                           onBlur={() => saveQuestion(question.id)}
                           readOnly={!canEdit}

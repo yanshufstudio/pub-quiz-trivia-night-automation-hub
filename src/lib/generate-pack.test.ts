@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Anthropic from "@anthropic-ai/sdk";
 
 // Only the transport is stubbed. The prompt, the tool schema and the
@@ -799,5 +799,49 @@ describe("generateQuizPack — configuration (ACC6)", () => {
 
     expect(system).not.toMatch(/certain of/);
     expect(system).toMatch(/single unambiguous factual answer/);
+  });
+});
+
+/** H1: only a brief in Hebrew, or one asking for it, gets the Hebrew rules. */
+describe("generateQuizPack — a Hebrew brief", () => {
+  const HEBREW_BRIEF = "סיבוב אחד עם שאלה אחת על ערי בירה";
+  const withAlternates = (acceptableAnswers: unknown) => {
+    const input = packInput();
+    Object.assign(input.rounds[0].questions[0], { acceptableAnswers });
+    return input;
+  };
+  const sent = async (brief: string) => {
+    modelReplies(packInput());
+    await generateQuizPack(brief);
+    const request = create.mock.calls[0][0] as Request;
+    return { system: request.system as string, schema: JSON.stringify(request.tools) };
+  };
+
+  beforeEach(() => vi.stubEnv("NEXT_PUBLIC_PREVIEW_LANGUAGES", "on"));
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("asks for Hebrew, and for the spellings a team might type", async () => {
+    for (const brief of [HEBREW_BRIEF, "One round in Hebrew about capitals."]) {
+      create.mockReset();
+      const { system, schema } = await sent(brief);
+      expect(system).toMatch(/without niqqud/);
+      expect(schema).toContain("acceptableAnswers");
+    }
+  });
+
+  it("sends an English brief exactly what it was sent before", async () => {
+    const english = await sent("Four rounds of pub trivia.");
+    create.mockReset();
+    vi.unstubAllEnvs();
+    const unreleased = await sent(HEBREW_BRIEF);
+    expect(unreleased).toEqual(english);
+    expect(english.system).not.toMatch(/Hebrew/);
+    expect(english.schema).not.toContain("acceptableAnswers");
+  });
+
+  it("keeps the spellings it can use, and drops the blanks, the overlong and the answer itself", async () => {
+    modelReplies(withAlternates([" פריס ", "", "פריס", "Paris", "א".repeat(201), "פָּרִיז"]));
+    const { pack } = await generateQuizPack(HEBREW_BRIEF);
+    expect(pack.rounds[0].questions[0].acceptableAnswers).toEqual(["פריס", "פָּרִיז"]);
   });
 });

@@ -37,8 +37,45 @@ export function toLanguage(value: unknown): Language {
   return isLanguage(value) ? value : DEFAULT_LANGUAGE;
 }
 
-export function languageMeta(lang: Language): { name: string; dir: "ltr" | "rtl"; intl: string } {
-  return MESSAGES[lang].meta as { name: string; dir: "ltr" | "rtl"; intl: string };
+type Meta = { name: string; dir: "ltr" | "rtl"; intl: string; script: string };
+
+export function languageMeta(lang: Language): Meta {
+  return MESSAGES[lang].meta as Meta;
+}
+
+/** Built, but waiting for a native reader and Paul's go-ahead. Releasing a
+ * language is taking it off this list. */
+const UNRELEASED: Language[] = ["he"];
+
+/**
+ * The languages a host can choose, and a pack can be given. An unreleased one
+ * is offered only where NEXT_PUBLIC_PREVIEW_LANGUAGES is "on", so its screens
+ * can be tried without anyone else meeting them.
+ */
+export function offeredLanguages(): Language[] {
+  const preview = process.env.NEXT_PUBLIC_PREVIEW_LANGUAGES === "on";
+  return LANGUAGES.filter((lang) => preview || !UNRELEASED.includes(lang));
+}
+
+export function isOffered(value: unknown): value is Language {
+  return isLanguage(value) && offeredLanguages().includes(value);
+}
+
+/**
+ * The language a text is written in, as far as its script tells: the offered
+ * language with a script of its own that over a quarter of the letters are in,
+ * else English. A quarter, because a Hebrew music round is full of English
+ * names, while an English quiz has a Hebrew word at most.
+ */
+export function detectLanguage(text: string): Language {
+  const letters = text.match(/\p{L}/gu)?.length ?? 0;
+  const own = offeredLanguages().find((lang) => {
+    const { script } = languageMeta(lang);
+    if (script === languageMeta(DEFAULT_LANGUAGE).script) return false;
+    const inScript = text.match(new RegExp(`\\p{Script=${script}}`, "gu"))?.length ?? 0;
+    return inScript * 4 > letters;
+  });
+  return own ?? DEFAULT_LANGUAGE;
 }
 
 function lookup(lang: Language, key: string): string | Record<string, string> | undefined {
@@ -66,7 +103,28 @@ export type Translator = {
   date: (date: Date | string, options: Intl.DateTimeFormatOptions) => string;
   /** "A, B and C". */
   list: (items: string[]) => string;
+  /**
+   * The `dir` for text a pack or a team wrote. "auto" goes by the first letter,
+   * which lays "Queen היא להקה" out backwards, so in a right-to-left game
+   * anything with a right-to-left letter in it is right to left, and so is an
+   * empty box waiting for an answer.
+   */
+  dirOf: (text: string) => "rtl" | "auto";
 };
+
+/** Letters that are not from a right-to-left script. */
+const LEFT_TO_RIGHT = /[^\P{L}\p{Script=Hebrew}\p{Script=Arabic}]/u;
+
+/**
+ * A left-to-right value inside a right-to-left sentence, in Unicode isolates
+ * (FSI, PDI): without them "Quizzly Bears!" loses its "!" to the other end. A
+ * link is left alone, because the invisible marks would be copied with it.
+ */
+function isolated(value: string, dir: "ltr" | "rtl"): string {
+  return dir === "rtl" && LEFT_TO_RIGHT.test(value) && !value.startsWith("http") ? `\u2068${value}\u2069` : value;
+}
+
+const RIGHT_TO_LEFT = /[\p{Script=Hebrew}\p{Script=Arabic}]/u;
 
 const cache = new Map<Language, Translator>();
 
@@ -90,7 +148,7 @@ export function getT(lang: Language = DEFAULT_LANGUAGE): Translator {
     template.replace(/\{(\w+)\}/g, (whole, name: string) => {
       const value = params?.[name];
       if (value === undefined) return whole;
-      return typeof value === "number" ? numbers.format(value) : String(value);
+      return typeof value === "number" ? numbers.format(value) : isolated(String(value), dir);
     });
 
   const t = ((key: MessageKey, params?: Params) => fill(pick(key, params), params)) as Translator;
@@ -108,7 +166,8 @@ export function getT(lang: Language = DEFAULT_LANGUAGE): Translator {
   t.ordinal = (n) => fill(pick("common.ordinal", { n }, ordinalRules), { n });
   t.number = (n) => numbers.format(n);
   t.date = (date, options) => new Intl.DateTimeFormat(intl, options).format(new Date(date));
-  t.list = (items) => lists.format(items);
+  t.list = (items) => lists.format(items.map((item) => isolated(item, dir)));
+  t.dirOf = (text) => (dir === "rtl" && (text === "" || RIGHT_TO_LEFT.test(text)) ? "rtl" : "auto");
   cache.set(lang, t);
   return t;
 }

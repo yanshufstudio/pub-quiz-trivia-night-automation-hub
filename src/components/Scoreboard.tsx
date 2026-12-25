@@ -47,7 +47,7 @@ export function Scoreboard({
               >
                 {rankOf(rows, row.teamId)}
               </span>
-              <span dir="auto" className="truncate font-medium">
+              <span dir={t.dirOf(row.name)} className="truncate font-medium">
                 {row.name}
               </span>
             </span>

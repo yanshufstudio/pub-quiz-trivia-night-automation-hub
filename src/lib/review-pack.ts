@@ -390,6 +390,8 @@ export function applyVerdicts(
           text: v.text ?? q.text,
           answer: v.answer ?? q.answer,
           ...(q.type === QUESTION_TYPE.MULTIPLE_CHOICE && v.options ? { options: v.options } : {}),
+          // H1: other spellings of an answer that turned out wrong.
+          ...(v.answer !== undefined && v.answer !== q.answer ? { acceptableAnswers: undefined } : {}),
         };
         if (next.text === q.text && next.answer === q.answer && sameOptions(next.options, q.options)) {
           dropped.push({ id, reason: `${v.reason} (fix gave no correction)`, before });

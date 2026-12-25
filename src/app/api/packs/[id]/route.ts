@@ -3,8 +3,9 @@ import { db } from "@/lib/db";
 import { refuseIfLiveGame } from "@/lib/live-game-guard";
 import { isAdminTokenConfigured, isAuthorizedAdmin } from "@/lib/admin-auth";
 import { hostSessionForRequest, unauthorized } from "@/lib/auth-guard";
-import { canEditPack, canReadPack, packNotFound, packOwnership } from "@/lib/pack-access";
+import { canEditPack, canReadPack, packNotFound, packOwnership, requirePackOwner } from "@/lib/pack-access";
 import { apiError } from "@/lib/api-error";
+import { isOffered } from "@/i18n";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   // A pack read is every question and every answer, so it needs an account
@@ -45,6 +46,25 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       })),
     },
   });
+}
+
+/** The pack's language (H1), the one thing about a pack itself that can change.
+ * A game under way keeps the language it started in, so none is refused. */
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const host = await hostSessionForRequest(req);
+  if (!host) return unauthorized();
+  const { id } = await params;
+  if (!(await packOwnership({ packId: id }))) return packNotFound();
+  const forbidden = await requirePackOwner(host.creator.id, { packId: id });
+  if (forbidden) return forbidden;
+
+  const body: { language?: unknown } | null = await req.json().catch(() => null);
+  const language = body?.language;
+  if (!isOffered(language)) {
+    return NextResponse.json(apiError("packLanguageUnavailable"), { status: 400 });
+  }
+  await db.quizPack.update({ where: { id }, data: { language } });
+  return NextResponse.json({ language });
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

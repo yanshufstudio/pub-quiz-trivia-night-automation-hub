@@ -143,7 +143,7 @@ export function RoundHostDesk({
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs uppercase tracking-[0.18em] text-gold">{t("desk.hostDesk")}</p>
-            <h1 className="truncate font-serif text-lg font-semibold" dir="auto">
+            <h1 className="truncate font-serif text-lg font-semibold" dir={t.dirOf(state.packTitle)}>
               {state.packTitle}
             </h1>
           </div>
@@ -204,7 +204,7 @@ export function RoundHostDesk({
               <RoundCountdown countdown={state.countdown} serverNow={state.serverNow} className="text-lg" />
             </div>
             {state.round ? (
-              <p className="mt-1 text-sm text-stage-muted" dir="auto">
+              <p className="mt-1 text-sm text-stage-muted" dir={t.dirOf(state.round.title)}>
                 {state.round.title}
               </p>
             ) : null}
@@ -447,7 +447,7 @@ function HostQuestion({ question, code, hostToken }: { question: RoundQuestionVi
         <ul className="mt-4 grid gap-2 sm:grid-cols-2">
           {question.options.map((option, i) => (
             <li key={option} className="rounded-lg bg-white/5 px-3 py-2 text-sm">
-              {String.fromCharCode(65 + i)}) <span dir="auto">{option}</span>
+              {t("common.optionLetters")[i]}) <span dir={t.dirOf(option)}>{option}</span>
             </li>
           ))}
         </ul>
@@ -538,7 +538,7 @@ function AddPaperTeam({
             value={name}
             maxLength={40}
             onChange={(e) => setName(e.target.value)}
-            dir="auto"
+            dir={t.dirOf(name)}
             className="h-12 min-w-0 flex-1 rounded-xl border border-white/15 bg-white px-3 text-base text-stage outline-none focus:ring-2 focus:ring-gold"
           />
           <button
@@ -572,7 +572,7 @@ function TeamList({
       <ul className="mt-3 space-y-2">
         {state.teams.map((team) => (
           <li key={team.id} className="flex items-center justify-between gap-3 rounded-lg bg-white/5 px-3 py-2.5">
-            <span dir="auto" className="min-w-0 truncate">
+            <span dir={t.dirOf(team.name)} className="min-w-0 truncate">
               {team.name}
             </span>
             <span className="flex shrink-0 items-center gap-2">
@@ -645,7 +645,7 @@ function Marking({
           {state.questions.map((q) => (
             <li key={q.id}>
               <span className="text-gold">{t("common.questionShort", { question: q.index + 1 })}</span>{" "}
-              <span dir="auto">{q.answer}</span>
+              <span dir={t.dirOf(q.answer ?? "")}>{q.answer}</span>
             </li>
           ))}
         </ol>
@@ -669,9 +669,8 @@ function Marking({
                     <th
                       scope="row"
                       className="sticky start-0 z-[1] max-w-28 truncate bg-stage-panel px-2 text-start font-medium sm:max-w-40"
-                      dir="auto"
                     >
-                      {row.name}
+                      <span dir={t.dirOf(row.name)}>{row.name}</span>
                     </th>
                     {state.questions.map((q) => {
                       const answer = row.answers.find((a) => a.questionIndex === q.index);
@@ -698,7 +697,7 @@ function Marking({
                               answer.isCorrect ? "bg-emerald-500/20 text-emerald-100" : "bg-red-500/15 text-red-100"
                             }`}
                           >
-                            <span dir="auto" className="truncate">
+                            <span dir={t.dirOf(answer.text)} className="truncate">
                               {answer.text}
                             </span>
                             <span aria-hidden className="shrink-0 font-bold">
@@ -716,7 +715,7 @@ function Marking({
         ) : null}
         {onPaper.length > 0 ? (
           <p className="mt-4 text-sm text-stage-muted">
-            {t.rich("desk.onPaper", { names: <span dir="auto">{t.list(onPaper)}</span> })}
+            {t.rich("desk.onPaper", { names: <span dir={t.dirOf(onPaper.join(" "))}>{t.list(onPaper)}</span> })}
           </p>
         ) : null}
       </div>
@@ -761,8 +760,8 @@ function RoundTotalRow({
   return (
     <li className="rounded-lg bg-white/5 px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        <span dir="auto" className="min-w-0 flex-1 truncate font-medium">
-          {row.name}
+        <span className="min-w-0 flex-1 truncate font-medium">
+          <span dir={t.dirOf(row.name)}>{row.name}</span>
         </span>
         <span className="text-sm tabular-nums text-stage-muted">
           {row.typed !== null
@@ -956,7 +955,7 @@ function Ended({ state }: { state: RoundHostState }) {
       <p className="mt-4 text-xs font-semibold uppercase tracking-[0.2em] text-gold">
         {winners.length > 1 ? t("desk.champions") : t("desk.champion")}
       </p>
-      <h2 className="mt-2 font-serif text-4xl font-semibold leading-tight" dir="auto">
+      <h2 className="mt-2 font-serif text-4xl font-semibold leading-tight" dir={t.dirOf(winningNames(t, winners))}>
         {winningNames(t, winners)}
       </h2>
       {winners.length > 0 ? (

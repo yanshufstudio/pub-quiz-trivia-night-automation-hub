@@ -3,6 +3,8 @@ import { getAnthropicClient } from "@/lib/anthropic";
 import { generatedPackSchema, salvageGeneratedPack, type GeneratedPack } from "@/lib/quiz-schema";
 import { callOptions, schemaEnforcementFailed, todayIso, usageOf, type CallUsage, type ModelCallConfig } from "@/lib/model-call";
 import { QUESTION_TYPE } from "@/lib/question-types";
+import { ACCEPTABLE_ANSWER_MAX, ACCEPTABLE_ANSWERS_MAX } from "@/lib/pack-file-limits";
+import { isOffered } from "@/i18n";
 
 export type GeneratorConfig = ModelCallConfig & {
   /**
@@ -123,6 +125,52 @@ const quizPackJsonSchema: Anthropic.Tool.InputSchema = {
   // rest: either a decline_reason, or a pack with at least one round.
   required: ["requested_rounds", "requested_questions_per_round"],
 };
+
+/**
+ * H1: a brief written in Hebrew, or asking for it. Any other brief is sent the
+ * same prompt and schema as before Hebrew.
+ */
+function wantsHebrew(brief: string): boolean {
+  return isOffered("he") && /\p{Script=Hebrew}|\bhebrew\b/iu.test(brief);
+}
+
+const HEBREW_RULES =
+  "\n\nIf the brief is written in Hebrew, or asks for the quiz in Hebrew, write the title, the round " +
+  "names, the categories, the questions, the answers and the options in natural modern Israeli " +
+  "Hebrew, without niqqud. Write a foreign name the way the Israeli press spells it. Teams type " +
+  "their answers on a phone, so give every free-text question acceptableAnswers: the other common " +
+  "spellings of the same answer (with and without yod or vav, another transliteration), its usual " +
+  "abbreviation or full form, a number as both digits and a word, and the original-language form of " +
+  "a foreign name (Paris for פריז). List only forms that are certainly the same answer, never a " +
+  "different or a vaguer one, and none that has a comma in it.";
+
+/** The tool schema with acceptableAnswers on every question (H1). */
+function hebrewSchema(): Anthropic.Tool.InputSchema {
+  const schema = structuredClone(quizPackJsonSchema) as {
+    properties: { rounds: { items: { properties: { questions: { items: { properties: Record<string, unknown> } } } } } };
+  };
+  schema.properties.rounds.items.properties.questions.items.properties.acceptableAnswers = {
+    type: "array",
+    items: { type: "string" },
+    description:
+      "For a Hebrew free-text question: up to 6 other ways a team might correctly write the answer. " +
+      "Omitted for multiple choice.",
+  };
+  return schema as unknown as Anthropic.Tool.InputSchema;
+}
+
+/** The other spellings as they can be saved: trimmed, no blank, overlong or
+ * repeated one, and not the answer itself. */
+function tidyAlternates(raw: unknown): unknown {
+  if (typeof raw !== "object" || raw === null || !("acceptableAnswers" in raw)) return raw;
+  const { acceptableAnswers, ...q } = raw as { acceptableAnswers: unknown; answer?: unknown };
+  const usable = (Array.isArray(acceptableAnswers) ? acceptableAnswers : [])
+    .filter((text): text is string => typeof text === "string")
+    .map((text) => text.trim())
+    .filter((text) => text !== "" && text !== q.answer && text.length <= ACCEPTABLE_ANSWER_MAX);
+  const unique = [...new Set(usable)].slice(0, ACCEPTABLE_ANSWERS_MAX);
+  return unique.length > 0 ? { ...q, acceptableAnswers: unique } : q;
+}
 
 /**
  * Thrown when the model's response can't be turned into any usable pack at
@@ -405,7 +453,7 @@ function repairRounds(rounds: unknown, truncated: boolean): unknown {
   return list.map((round) => {
     if (typeof round !== "object" || round === null) return round;
     const r = round as { questions?: unknown };
-    return Array.isArray(r.questions) ? { ...r, questions: r.questions.map((q) => repairQuestion(q, truncated)) } : round;
+    return Array.isArray(r.questions) ? { ...r, questions: r.questions.map((q) => tidyAlternates(repairQuestion(q, truncated))) } : round;
   });
 }
 
@@ -509,6 +557,7 @@ async function generateOnce(
   deadline: number | undefined
 ): Promise<Omit<GenerationResult, "attempts" | "usage">> {
   const anthropic = getAnthropicClient();
+  const hebrew = wantsHebrew(userPrompt);
 
   // GH5: the SDK's timeout is per attempt and it retries twice, so the
   // signal is what bounds the whole call, its retries included.
@@ -519,11 +568,11 @@ async function generateOnce(
     message = await anthropic.messages.create(
       {
         max_tokens: MAX_TOKENS,
-        system: systemPrompt(config.promptRules ?? "current"),
+        system: systemPrompt(config.promptRules ?? "current") + (hebrew ? HEBREW_RULES : ""),
         ...callOptions(config, {
           name: TOOL_NAME,
           description: "Emit a complete generated quiz pack.",
-          input_schema: quizPackJsonSchema,
+          input_schema: hebrew ? hebrewSchema() : quizPackJsonSchema,
         }),
         messages: [{ role: "user", content: userPrompt }],
       },
