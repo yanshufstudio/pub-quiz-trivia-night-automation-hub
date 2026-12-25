@@ -23,6 +23,9 @@
  *   npm run eval:accuracy -- --generators G1b --checkers C1 --briefs 90s-pop
  *   npm run eval:accuracy -- --generators G3,G4  Opus 5.5 against 5.6
  *
+ * The Hebrew briefs need NEXT_PUBLIC_PREVIEW_LANGUAGES=on, or they run without
+ * the Hebrew rules.
+ *
  * Needs ANTHROPIC_API_KEY in the environment or in .env.local. Use a key of
  * its own with a spend limit, not the production key.
  */
@@ -48,6 +51,8 @@ const BRIEFS: Brief[] = [
   { id: "film-tv", prompt: "2 rounds of 8 questions on film and TV: Oscar winners, then 1990s and 2000s sitcoms.", questions: 16 },
   { id: "sport", prompt: "2 rounds of 8 questions on sport: football World Cups, then the Olympic Games.", questions: 16 },
   { id: "hebrew", prompt: "3 rounds of 8 questions in Hebrew: Israeli history, Israeli pop music, and food.", questions: 24 },
+  { id: "hebrew-general", prompt: "3 סיבובים של 8 שאלות למבוגרים בפאב, רמה בינונית: ידע כללי, גאוגרפיה של ישראל והעולם, וספורט.", questions: 24 },
+  { id: "hebrew-mixed", prompt: "2 סיבובים של 11 שאלות: להקות רוק בינלאומיות (שמות הלהקות והשירים באנגלית), וקולנוע וטלוויזיה מישראל ומהעולם.", questions: 22 },
   { id: "kids", prompt: "1 round of 10 easy questions about animals for a family quiz night with children aged 8–12.", questions: 10 },
   { id: "large", prompt: "5 rounds of 10 questions for adults in a pub, medium difficulty: 80s music, world geography, famous film quotes, science, general knowledge.", questions: 50 },
 ];
@@ -177,6 +182,7 @@ function questionsOf(pack: GeneratedPack) {
       text: q.text,
       answer: q.answer,
       ...(q.options ? { options: q.options } : {}),
+      ...(q.acceptableAnswers ? { acceptableAnswers: q.acceptableAnswers } : {}),
     }))
   );
 }
