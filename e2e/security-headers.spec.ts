@@ -16,6 +16,7 @@ const EXPECTED: Record<string, string> = {
     'camera=("https://buy.paddle.com" "https://sandbox-buy.paddle.com"), microphone=(), geolocation=()',
   "x-content-type-options": "nosniff",
 };
+const PAGE_CSP = "base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
 
 // A static page, a dynamic page, an API route, and the two surfaces that carry
 // something worth not leaking.
@@ -28,6 +29,8 @@ for (const path of PATHS) {
     for (const [key, value] of Object.entries(EXPECTED)) {
       expect(headers[key], `${path} -> ${key}`).toBe(value);
     }
+    // Pages only: an API route sets its own policy where it needs one.
+    expect(headers["content-security-policy"]).toBe(path.startsWith("/api/") ? undefined : PAGE_CSP);
   });
 }
 
@@ -63,4 +66,46 @@ test("the camera allowlist names Paddle's checkout origins and nothing else", as
   // And the two nobody needs are still closed.
   expect(policy).toContain("microphone=()");
   expect(policy).toContain("geolocation=()");
+});
+
+test("the report-only policy covers the public pages and the listed Paddle origins, and reports any other", async ({ page }) => {
+  const violations: string[] = [];
+  await page.exposeFunction("recordViolation", (v: string) => violations.push(v));
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (e) =>
+      (window as unknown as { recordViolation(v: string): void }).recordViolation(
+        `${e.disposition} ${e.effectiveDirective} ${e.blockedURI}`
+      )
+    );
+  });
+  // Nothing here reaches Paddle, ProfitWell or Vercel.
+  await page.route(/^https:/, (route) => route.fulfill({ status: 200, body: "" }));
+
+  for (const path of ["/", "/sign-in", "/play", "/quizzes/chanukah", "/pricing"]) {
+    await page.goto(path, { waitUntil: "networkidle" });
+  }
+
+  // What Paddle.js adds to the page when a checkout opens.
+  const load = (tag: "script" | "link" | "iframe", url: string) =>
+    page.evaluate(
+      ([tag, url]) =>
+        new Promise((done) => {
+          const el = document.createElement(tag);
+          Object.assign(el, { rel: "stylesheet", href: url, src: url, onload: done, onerror: done });
+          document.body.append(el);
+        }),
+      [tag, url]
+    );
+  await load("script", "https://cdn.paddle.com/paddle/v2/paddle.js");
+  await load("script", "https://public.profitwell.com/js/profitwell.js");
+  for (const env of ["", "sandbox-"]) {
+    await load("link", `https://${env}cdn.paddle.com/paddle/v2/assets/css/paddle.css`);
+    await load("iframe", `https://${env}buy.paddle.com/paddlejs/v2`);
+  }
+  await page.evaluate(() => fetch("https://www2.profitwell.com/", { method: "POST", mode: "no-cors" }));
+  expect(violations).toEqual([]);
+
+  // The control: an origin nobody listed is reported.
+  await load("script", "https://unlisted.example/x.js");
+  await expect.poll(() => violations).toEqual(["report script-src-elem https://unlisted.example/x.js"]);
 });
