@@ -176,6 +176,13 @@ describe("deleteAccount", () => {
     await expectAccountKept(host);
   });
 
+  it("stops at one of our prices under the same email address with no account named", async () => {
+    const host = await signInTestHost();
+    fakePaddle([sub("sub_unnamed", null)]);
+    await expect(deleteAccount(host.email, true)).rejects.toThrow(/sub_unnamed/);
+    await expectAccountKept(host);
+  });
+
   it("deletes nothing if a subscription arrives after Paddle was asked", async () => {
     const host = await signInTestHost();
     fakePaddle([]);

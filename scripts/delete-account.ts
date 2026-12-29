@@ -52,8 +52,9 @@ async function liveSubscriptions({ email, creator }: Account): Promise<Subscript
     if (sub.id === boundId || (creator && creatorId === creator.id)) return true;
     if (!customerIds.has(sub.customerId)) return false;
     // The Paddle account also sells another product (prices.ts).
-    if (priceOwnership(sub.items.map((item) => item.price?.id)) === "foreign") {
-      console.log(`Leaving ${sub.id} alone: not a TriviaFoundry price.`);
+    const priceIds = sub.items.map((item) => item.price?.id);
+    if (priceOwnership(priceIds) === "foreign") {
+      console.log(`Leaving ${sub.id} alone: ${priceIds.join(", ")} is not a TriviaFoundry price in this environment.`);
       return false;
     }
     throw new Error(`${sub.id} is ${sub.status} for this customer but not tied to this account. Check it in Paddle first.`);
@@ -99,7 +100,7 @@ export async function deleteAccount(address: string, confirm: boolean): Promise<
       await tx.creator.delete({ where: { id: creator.id, AND: { paddleSubscriptionId: creator.paddleSubscriptionId } } });
     }
     await tx.user.delete({ where: { id: user.id, creator: null } });
-  });
+  }, { timeout: 30_000 });
   return "deleted";
 }
 
