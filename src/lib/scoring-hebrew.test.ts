@@ -9,6 +9,12 @@ describe("Hebrew marking", () => {
     expect(isLikelyCorrect(submitted, correct, accepted ?? [])).toBe(match);
   });
 
+  it("takes a tapped option as it is, with no prefix to forgive", () => {
+    expect(isLikelyCorrect("ירושלים", "בירושלים", [], "MULTIPLE_CHOICE")).toBe(false);
+    expect(isLikelyCorrect("ירושלים", "ירושלים", [], "MULTIPLE_CHOICE")).toBe(true);
+    expect(isLikelyCorrect("ירושלים", "בירושלים", [], "TEXT")).toBe(true);
+  });
+
   it("leaves answers without Hebrew exactly as they were", () => {
     expect(isLikelyCorrect("Jean Paul", "Jean-Paul")).toBe(false);
     expect(isLikelyCorrect("Spice Girls", "Spicegirls")).toBe(false);

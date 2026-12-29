@@ -339,7 +339,7 @@ function parseBlind(input: unknown, usage: CallUsage[]): BlindCheck[] {
 
 /** Same comparison a team's answer gets, in both directions. */
 function answersAgree(q: GeneratedQuestion, blind: string): boolean {
-  return isLikelyCorrect(blind, q.answer) || isLikelyCorrect(q.answer, blind);
+  return isLikelyCorrect(blind, q.answer, [], q.type) || isLikelyCorrect(q.answer, blind, [], q.type);
 }
 
 /** By content: a checker returns a new array even when nothing in it changed. */

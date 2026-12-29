@@ -90,6 +90,7 @@ export function PackEditor({ pack, canEdit }: { pack: Pack; canEdit: boolean }) 
   const [saved, setSaved] = useState<Record<string, Draft>>(() => ({ ...drafts }));
   const [status, setStatus] = useState<Record<string, "idle" | "saving" | "saved" | "error">>({});
   const [language, setLanguage] = useState<Language>(toLanguage(pack.language));
+  const [savingLanguage, setSavingLanguage] = useState(false);
   const languages = offeredLanguages();
   const { dirOf } = getT(language);
   const [starting, setStarting] = useState(false);
@@ -467,6 +468,7 @@ export function PackEditor({ pack, canEdit }: { pack: Pack; canEdit: boolean }) 
   async function chooseLanguage(next: Language) {
     const before = language;
     setLanguage(next);
+    setSavingLanguage(true);
     setError(null);
     try {
       const res = await fetch(`/api/packs/${pack.id}`, {
@@ -480,6 +482,8 @@ export function PackEditor({ pack, canEdit }: { pack: Pack; canEdit: boolean }) 
     } catch (err) {
       setLanguage(before);
       setError(err instanceof Error ? err.message : t("editor.couldNotSetLanguage"));
+    } finally {
+      setSavingLanguage(false);
     }
   }
 
@@ -540,7 +544,8 @@ export function PackEditor({ pack, canEdit }: { pack: Pack; canEdit: boolean }) 
           <button
             type="button"
             onClick={startSession}
-            disabled={starting}
+            // A game keeps the language it starts in, so the change has to land first.
+            disabled={starting || savingLanguage}
             className="inline-flex h-11 items-center rounded-xl bg-amber px-4 text-sm font-semibold text-white hover:bg-amber-hover disabled:opacity-50"
           >
             {starting ? t("editor.starting") : t("editor.startLive")}
@@ -580,6 +585,7 @@ export function PackEditor({ pack, canEdit }: { pack: Pack; canEdit: boolean }) 
             <span className="text-sm font-semibold">{t("editor.language")}</span>
             <select
               value={language}
+              disabled={savingLanguage}
               onChange={(e) => void chooseLanguage(e.target.value as Language)}
               className="mt-1 block h-11 rounded-xl border border-line bg-white px-3 text-base"
             >

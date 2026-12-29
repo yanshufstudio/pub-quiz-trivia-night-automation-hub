@@ -99,7 +99,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ cod
     }
   }
 
-  const isCorrect = isLikelyCorrect(text, question.answer, parseOptions(question.acceptableAnswers));
+  const isCorrect = isLikelyCorrect(text, question.answer, parseOptions(question.acceptableAnswers), question.type);
   const pointsAwarded = isCorrect ? question.points : 0;
 
   /**
@@ -250,7 +250,7 @@ async function submitRoundAnswer(
 
   // Marked now against the key as it stands, and marked again when the round
   // closes (rescoreRound) in case the host fixes the key in between.
-  const isCorrect = isLikelyCorrect(text, question.answer, parseOptions(question.acceptableAnswers));
+  const isCorrect = isLikelyCorrect(text, question.answer, parseOptions(question.acceptableAnswers), question.type);
   const pointsAwarded = isCorrect ? question.points : 0;
   const key = { teamId_roundIndex_questionIndex: { teamId: team.id, roundIndex, questionIndex } };
 

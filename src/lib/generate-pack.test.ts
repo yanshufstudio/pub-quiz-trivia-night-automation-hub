@@ -840,8 +840,17 @@ describe("generateQuizPack — a Hebrew brief", () => {
   });
 
   it("keeps the spellings it can use, and drops the blanks, the overlong and the answer itself", async () => {
-    modelReplies(withAlternates([" פריס ", "", "פריס", "Paris", "א".repeat(201), "פָּרִיז"]));
+    modelReplies(withAlternates([" פריס ", "", "פריס", "Paris", "א".repeat(201), "10,000", "פָּרִיז"]));
     const { pack } = await generateQuizPack(HEBREW_BRIEF);
     expect(pack.rounds[0].questions[0].acceptableAnswers).toEqual(["פריס", "פָּרִיז"]);
+  });
+
+  it("keeps none on a question that becomes multiple choice", async () => {
+    const input = withAlternates(["פריס"]);
+    Object.assign(input.rounds[0].questions[0], { options: [input.rounds[0].questions[0].answer, "London"] });
+    modelReplies(input);
+    const { pack } = await generateQuizPack(HEBREW_BRIEF);
+    expect(pack.rounds[0].questions[0].type).toBe("MULTIPLE_CHOICE");
+    expect(pack.rounds[0].questions[0].acceptableAnswers).toBeUndefined();
   });
 });

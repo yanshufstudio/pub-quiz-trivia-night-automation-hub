@@ -85,14 +85,15 @@ export function TeamPortal() {
   const [codeLanguage, setCodeLanguage] = useState<Language | null>(null);
   // The game's language once a poll has said it, or its code has; the page's
   // until then.
-  const t = state ? getT(toLanguage(state.language)) : codeLanguage ? getT(codeLanguage) : pageT;
+  const t = getT(state ? toLanguage(state.language) : (codeLanguage ?? pageT.lang));
   const tRef = useRef(t);
   useEffect(() => {
     tRef.current = t;
   }, [t]);
 
   useEffect(() => {
-    if (code.length < 5 || offeredLanguages().length < 2) return;
+    // A team already in the game learns it from its own poll.
+    if (!hydrated || stored || code.length < 5 || offeredLanguages().length < 2) return;
     let cancelled = false;
     fetch(`/api/sessions/${code}/display`)
       .then((res) => (res.ok ? res.json() : null))
@@ -104,7 +105,7 @@ export function TeamPortal() {
     return () => {
       cancelled = true;
     };
-  }, [code]);
+  }, [code, hydrated, stored]);
 
   // Back to the join form, for the game in the URL if there is one, with no
   // team name carried over from the game being left.

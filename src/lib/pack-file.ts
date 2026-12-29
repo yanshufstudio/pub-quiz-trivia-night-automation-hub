@@ -89,8 +89,8 @@ export const packFileSchema = z.object({
   version: z.union([z.literal(1), z.literal(2)]),
   title: z.string().min(1).max(PACK_LIMITS.title),
   prompt: z.string().max(2000).optional(),
-  /** Checked against the languages on offer by the import route. */
-  language: z.string().max(35).optional(),
+  /** Checked against the languages on offer by the import route. Blank is none. */
+  language: z.string().max(35).nullish().transform((lang) => lang || undefined),
   rounds: z
     .array(
       generatedRoundSchema.extend({

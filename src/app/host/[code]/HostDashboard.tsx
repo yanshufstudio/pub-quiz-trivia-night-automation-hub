@@ -231,7 +231,7 @@ export function HostDashboard({ code }: { code: string }) {
   }, [confirmingEnd]);
 
   const desk = (node: React.ReactNode) => (
-    <LanguageProvider lang={t.lang} document>
+    <LanguageProvider lang={t.lang} written={state ? toLanguage(state.language) : t.lang} document>
       {node}
     </LanguageProvider>
   );

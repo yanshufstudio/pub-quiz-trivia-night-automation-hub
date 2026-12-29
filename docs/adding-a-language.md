@@ -13,7 +13,10 @@ new file plus one line, and, for a new alphabet, a font.
    - `dir`: `"ltr"` or `"rtl"`.
    - `intl`: the Intl locale for numbers, dates, plurals and lists (`"he-IL"`).
    - `script`: the Unicode script it is written in (`"Hebrew"`, `"Latin"`). A new
-     pack's language is recognised by it.
+     pack's language is recognised by it, so a second language in the same script
+     (French beside English) needs the host to choose it in the editor.
+     Languages the pack writer needs its own spelling rules for get them in
+     `src/lib/generate-pack.ts`, as Hebrew does.
 3. Translate every message. Keep each `{placeholder}` exactly as it is. A
    placeholder is a team name, a score or a link, and the sentence must keep it.
 4. Give each count the plural forms the language needs. A count message is an
@@ -78,7 +81,8 @@ printed sheets and packs support, needs its wording changed.
 - API errors are `{ error, code, params? }` (`apiError` in
   `src/lib/api-error.ts`). A screen shows `errorText(t, data, fallbackKey)`,
   which is the message for `errors.<code>` in its language.
-- Text a pack or a team wrote gets `dir={t.dirOf(text)}`, on an inline element
+- Text a pack or a team wrote goes in `<WrittenText>` or `<QuestionText>`, or gets
+  `dir={t.dirOf(text)}`, on an inline element
   so that it stays on the side the rest of the screen reads from.
 - Use logical classes (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`,
   `text-start`, `text-end`), never `left` or `right`. `<html lang dir>` follows

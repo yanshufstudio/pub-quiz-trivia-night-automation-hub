@@ -24,6 +24,11 @@ const round = {
 };
 
 describe("packFileSchema", () => {
+  it("reads a blank language as none", () => {
+    const file = { format: PACK_FILE_FORMAT, version: 2, title: "T", rounds: [round] };
+    for (const language of [null, "", undefined]) expect(packFileSchema.parse({ ...file, language }).language).toBeUndefined();
+  });
+
   it("accepts a file with the envelope and keeps acceptableAnswers and options", () => {
     const result = packFileSchema.safeParse({
       format: PACK_FILE_FORMAT,

@@ -42,7 +42,8 @@ const MAX_TOKENS = 16000;
 
 const TOOL_NAME = "emit_quiz_pack";
 
-const quizPackJsonSchema: Anthropic.Tool.InputSchema = {
+/** `alternates` adds acceptableAnswers to every question (H1). */
+const quizPackJsonSchema = (alternates: boolean): Anthropic.Tool.InputSchema => ({
   type: "object",
   // The counts come first on purpose: properties are generated in schema
   // order, so the model commits to what the brief asked for before it writes
@@ -110,6 +111,17 @@ const quizPackJsonSchema: Anthropic.Tool.InputSchema = {
                     "Required when type is 'MULTIPLE_CHOICE', omitted otherwise. 2-6 short " +
                     "choices, in no particular order, one of which must exactly equal 'answer'.",
                 },
+                ...(alternates
+                  ? {
+                      acceptableAnswers: {
+                        type: "array",
+                        items: { type: "string" },
+                        description:
+                          "For a Hebrew free-text question: up to 6 other ways a team might correctly write " +
+                          "the answer. Omitted for multiple choice.",
+                      },
+                    }
+                  : {}),
               },
               required: ["text", "answer"],
             },
@@ -124,7 +136,7 @@ const quizPackJsonSchema: Anthropic.Tool.InputSchema = {
   // skipped them on a correct pack. The parse in generateQuizPack enforces the
   // rest: either a decline_reason, or a pack with at least one round.
   required: ["requested_rounds", "requested_questions_per_round"],
-};
+});
 
 /**
  * H1: a brief written in Hebrew, or asking for it. Any other brief is sent the
@@ -144,31 +156,16 @@ const HEBREW_RULES =
   "a foreign name (Paris for פריז). List only forms that are certainly the same answer, never a " +
   "different or a vaguer one, and none that has a comma in it.";
 
-/** The tool schema with acceptableAnswers on every question (H1). */
-function hebrewSchema(): Anthropic.Tool.InputSchema {
-  const schema = structuredClone(quizPackJsonSchema) as {
-    properties: { rounds: { items: { properties: { questions: { items: { properties: Record<string, unknown> } } } } } };
-  };
-  schema.properties.rounds.items.properties.questions.items.properties.acceptableAnswers = {
-    type: "array",
-    items: { type: "string" },
-    description:
-      "For a Hebrew free-text question: up to 6 other ways a team might correctly write the answer. " +
-      "Omitted for multiple choice.",
-  };
-  return schema as unknown as Anthropic.Tool.InputSchema;
-}
-
 /** The other spellings as they can be saved: trimmed, no blank, overlong or
- * repeated one, and not the answer itself. */
+ * repeated one, and not the answer itself. None has a comma, which the editor
+ * splits on, and multiple choice has none: one could match a wrong option. */
 function tidyAlternates(raw: unknown): unknown {
   if (typeof raw !== "object" || raw === null || !("acceptableAnswers" in raw)) return raw;
-  const { acceptableAnswers, ...q } = raw as { acceptableAnswers: unknown; answer?: unknown };
-  const usable = (Array.isArray(acceptableAnswers) ? acceptableAnswers : [])
-    .filter((text): text is string => typeof text === "string")
-    .map((text) => text.trim())
-    .filter((text) => text !== "" && text !== q.answer && text.length <= ACCEPTABLE_ANSWER_MAX);
-  const unique = [...new Set(usable)].slice(0, ACCEPTABLE_ANSWERS_MAX);
+  const { acceptableAnswers, ...q } = raw as { acceptableAnswers: unknown; answer?: unknown; type?: unknown };
+  if (q.type === QUESTION_TYPE.MULTIPLE_CHOICE) return q;
+  const unique = tidyOptions(acceptableAnswers, "")
+    .filter((text) => text !== q.answer && !text.includes(",") && text.length <= ACCEPTABLE_ANSWER_MAX)
+    .slice(0, ACCEPTABLE_ANSWERS_MAX);
   return unique.length > 0 ? { ...q, acceptableAnswers: unique } : q;
 }
 
@@ -572,7 +569,7 @@ async function generateOnce(
         ...callOptions(config, {
           name: TOOL_NAME,
           description: "Emit a complete generated quiz pack.",
-          input_schema: hebrew ? hebrewSchema() : quizPackJsonSchema,
+          input_schema: quizPackJsonSchema(hebrew),
         }),
         messages: [{ role: "user", content: userPrompt }],
       },

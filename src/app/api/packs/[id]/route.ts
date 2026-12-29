@@ -63,7 +63,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!isOffered(language)) {
     return NextResponse.json(apiError("packLanguageUnavailable"), { status: 400 });
   }
-  await db.quizPack.update({ where: { id }, data: { language } });
+  // Deleted in another tab since the check above.
+  const { count } = await db.quizPack.updateMany({ where: { id }, data: { language } });
+  if (count === 0) return packNotFound();
   return NextResponse.json({ language });
 }
 

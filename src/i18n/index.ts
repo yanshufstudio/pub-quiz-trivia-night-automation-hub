@@ -112,19 +112,20 @@ export type Translator = {
   dirOf: (text: string) => "rtl" | "auto";
 };
 
-/** Letters that are not from a right-to-left script. */
+const RIGHT_TO_LEFT = /[\p{Script=Hebrew}\p{Script=Arabic}]/u;
+/** Any other letter. */
 const LEFT_TO_RIGHT = /[^\P{L}\p{Script=Hebrew}\p{Script=Arabic}]/u;
 
 /**
- * A left-to-right value inside a right-to-left sentence, in Unicode isolates
- * (FSI, PDI): without them "Quizzly Bears!" loses its "!" to the other end. A
- * link is left alone, because the invisible marks would be copied with it.
+ * A value with left-to-right letters inside a right-to-left sentence, in Unicode
+ * isolates: without them "Quizzly Bears!" loses its "!" to the other end. One
+ * that mixes both scripts runs right to left (RLI), as `dirOf` has it; the rest
+ * go by their first letter (FSI). A link is left alone, because the invisible marks would be copied with it.
  */
 function isolated(value: string, dir: "ltr" | "rtl"): string {
-  return dir === "rtl" && LEFT_TO_RIGHT.test(value) && !value.startsWith("http") ? `\u2068${value}\u2069` : value;
+  if (dir === "ltr" || !LEFT_TO_RIGHT.test(value) || value.startsWith("http")) return value;
+  return `${RIGHT_TO_LEFT.test(value) ? "\u2067" : "\u2068"}${value}\u2069`;
 }
-
-const RIGHT_TO_LEFT = /[\p{Script=Hebrew}\p{Script=Arabic}]/u;
 
 const cache = new Map<Language, Translator>();
 

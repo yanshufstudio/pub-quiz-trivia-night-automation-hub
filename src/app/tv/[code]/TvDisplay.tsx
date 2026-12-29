@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import QRCode from "react-qr-code";
-import { QuestionText } from "@/components/QuestionText";
+import { QuestionText, WrittenText } from "@/components/QuestionText";
 import { RoundCountdown } from "@/components/RoundCountdown";
 import { Wordmark } from "@/components/Wordmark";
 import type { RoundDisplayState, RoundQuestionView, ScoreboardRow } from "@/lib/api-types";
@@ -323,9 +323,7 @@ function BigQuestion({ code, question }: { code: string; question: RoundQuestion
             {question.options.map((option, i) => (
               <li key={option} className="flex gap-4 rounded-2xl bg-white/10 px-8 py-5 text-[44px]">
                 <span className="font-semibold text-gold">{t("common.optionLetters")[i]}</span>
-                <span dir={t.dirOf(option)} className="min-w-0">
-                  {option}
-                </span>
+                <WrittenText text={option} className="min-w-0" />
               </li>
             ))}
           </ul>
@@ -381,7 +379,7 @@ function Reveal({ state }: { state: RoundDisplayState }) {
               <span className="min-w-0 flex-1">
                 <QuestionText as="span" text={q.text} className="block text-start text-stage-muted" />
                 <span className="block font-semibold">
-                  <span dir={t.dirOf(q.answer ?? "")}>{q.answer}</span>
+                  <WrittenText text={q.answer} />
                 </span>
               </span>
             </li>
@@ -403,7 +401,7 @@ function Reveal({ state }: { state: RoundDisplayState }) {
         className={`mt-10 font-serif leading-[1.1] text-start ${questionSize(question.text)}`}
       />
       <p className="mt-12 rounded-3xl bg-emerald-500/20 px-10 py-8 text-[72px] font-semibold text-emerald-100">
-        <span dir={t.dirOf(question.answer ?? "")}>{question.answer}</span>
+        <WrittenText text={question.answer} />
       </p>
     </div>
   );
@@ -423,7 +421,7 @@ function ScoreboardScreen({ state, rows }: { state: RoundDisplayState; rows: Sco
             <li key={row.teamId} className="flex items-center gap-6 rounded-2xl bg-white/10 px-8 text-[40px]">
               <span className="w-16 shrink-0 font-semibold tabular-nums text-gold">{rankOf(rows, row.teamId)}</span>
               <span className="min-w-0 flex-1 truncate">
-                <span dir={t.dirOf(row.name)}>{row.name}</span>
+                <WrittenText text={row.name} />
               </span>
               <span className="shrink-0 font-semibold tabular-nums">{row.score}</span>
             </li>

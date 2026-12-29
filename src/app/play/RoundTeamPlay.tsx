@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { QuestionText } from "@/components/QuestionText";
+import { QuestionText, WrittenText } from "@/components/QuestionText";
 import { RoundCountdown } from "@/components/RoundCountdown";
 import { Scoreboard } from "@/components/Scoreboard";
 import type { RoundQuestionView, RoundTeamState } from "@/lib/api-types";
@@ -74,7 +74,7 @@ export function RoundTeamPlay({
   if (state.status === "LOBBY") {
     return (
       <div className="flex flex-1 flex-col">
-        <h2 className="font-serif text-3xl font-semibold" dir={t.dirOf(t("team.youreIn", { team: state.teamName }))}>
+        <h2 className="font-serif text-3xl font-semibold">
           {t("team.youreIn", { team: state.teamName })}
         </h2>
         <p className="mt-3 text-lg text-stage-muted">{t("team.waitingForHost")}</p>
@@ -101,7 +101,7 @@ export function RoundTeamPlay({
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold" dir={t.dirOf(t("common.roundN", { round: state.roundNumber }))}>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold">
           {[t("common.roundN", { round: state.roundNumber }), state.round?.title].filter((part) => part != null).join(t("common.partsSeparator"))}
         </p>
         {open ? <RoundCountdown countdown={state.countdown} serverNow={state.serverNow} /> : null}
@@ -110,7 +110,7 @@ export function RoundTeamPlay({
       {state.sitsOutRound ? (
         // Joined after the round closed: nothing of it to show, only when to play.
         <p className="mt-4 rounded-2xl bg-white/5 px-4 py-4 text-lg font-semibold">
-          <span dir={t.dirOf(t("team.youreIn", { team: state.teamName }))}>{t("team.youreIn", { team: state.teamName })}</span>{" "}
+          {t("team.youreIn", { team: state.teamName })}{" "}
           {state.roundNumber < state.totalRounds
             ? t("team.playFromRound", { round: state.roundNumber + 1 })
             : t("team.lastRound")}
@@ -214,7 +214,7 @@ function QuestionCard({
                   saved?.text === option ? "border-gold bg-gold text-stage" : "border-white/15 bg-white text-stage"
                 }`}
               >
-                <span dir={t.dirOf(option)}>{option}</span>
+                <WrittenText text={option} />
               </button>
             ))}
           </div>
@@ -244,7 +244,7 @@ function QuestionCard({
           </form>
         )
       ) : saved ? (
-        <p className="mt-3 text-lg">{t.rich("team.youSaid", { answer: <span dir={t.dirOf(saved.text)}>{saved.text}</span> })}</p>
+        <p className="mt-3 text-lg">{t.rich("team.youSaid", { answer: <WrittenText text={saved.text} /> })}</p>
       ) : revealed ? null : (
         // Once revealed, the verdict below says "No answer"; saying it here too doubled it.
         <p className="mt-3 text-lg">
@@ -281,7 +281,7 @@ function QuestionCard({
               : t("team.noAnswer")}
           </p>
           <p className="mt-1 text-lg font-semibold">
-            {t.rich("team.answer", { answer: <span dir={t.dirOf(question.answer ?? "")}>{question.answer}</span> })}
+            {t.rich("team.answer", { answer: <WrittenText text={question.answer} /> })}
           </p>
         </div>
       ) : null}

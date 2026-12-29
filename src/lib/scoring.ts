@@ -1,3 +1,5 @@
+import { QUESTION_TYPE } from "@/lib/question-types";
+
 /**
  * Fold an answer down to the form two answers are compared in.
  *
@@ -83,14 +85,14 @@ const HEBREW_PREFIXES = [/^[הובלמשכ]/, /^(?:[וש][הבלמכ]|מה|כש)
 const foldHebrew = (normalized: string) =>
   normalized.replace(/[ךםןףץ]/g, (letter) => FINAL_LETTERS[letter]).replace(/ /g, "");
 
-/** The answer without its prefix. At least three characters must be left, or
- * "כלב" (dog) would be "לב" (heart); two are enough after "ה" (the). */
+/** The answer without its prefix. At least four characters must be left, or
+ * "שמים" (sky) would be "מים" (water); two are enough after "ה" (the). */
 function withoutHebrewPrefix(normalized: string): string[] {
   return HEBREW_PREFIXES.flatMap((prefix) => {
     const letters = prefix.exec(normalized)?.[0];
     if (!letters || normalized.split(" ")[0].length - letters.length < 2) return [];
     const rest = foldHebrew(normalized.slice(letters.length));
-    return rest.length >= (letters === "ה" ? 2 : 3) ? [rest] : [];
+    return rest.length >= (letters === "ה" ? 2 : 4) ? [rest] : [];
   });
 }
 
@@ -106,8 +108,14 @@ function sameInHebrew(a: string, b: string): boolean {
 /** True when `submitted` normalizes to match `correct`, or any of the
  * question's host-approved `acceptableAnswers` — alternate spellings,
  * nicknames, or partial names ("7" for "Seven", "Leo" for "Leonardo
- * DiCaprio") that would otherwise score wrong until manually overridden. */
-export function isLikelyCorrect(submitted: string, correct: string, acceptableAnswers: string[] = []): boolean {
+ * DiCaprio") that would otherwise score wrong until manually overridden.
+ * A tapped option was not typed, so the Hebrew leeway is not for it. */
+export function isLikelyCorrect(
+  submitted: string,
+  correct: string,
+  acceptableAnswers: string[] = [],
+  type: string = QUESTION_TYPE.TEXT
+): boolean {
   const normalizedSubmitted = normalizeAnswer(submitted);
   // Nothing matches nothing. An answer that normalizes away to nothing —
   // all punctuation, or (before the fix above) anything not written in the
@@ -117,6 +125,6 @@ export function isLikelyCorrect(submitted: string, correct: string, acceptableAn
   const submittedDigits = withDigits(normalizedSubmitted);
   return [correct, ...acceptableAnswers].some((answer) => {
     const digits = withDigits(normalizeAnswer(answer));
-    return digits === submittedDigits || sameInHebrew(submittedDigits, digits);
+    return digits === submittedDigits || (type !== QUESTION_TYPE.MULTIPLE_CHOICE && sameInHebrew(submittedDigits, digits));
   });
 }

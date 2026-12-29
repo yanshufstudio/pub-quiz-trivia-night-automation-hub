@@ -48,6 +48,8 @@ describe("Hebrew messages", () => {
   it("isolates a name written left to right, so the sentence keeps its order", () => {
     expect(t("team.youreIn", { team: "Quizzly Bears!" })).toBe("אתם בפנים, \u2068Quizzly Bears!\u2069.");
     expect(t("team.youreIn", { team: "הנמרים" })).toBe("אתם בפנים, הנמרים.");
+    // Mixed: right to left, though it starts in English.
+    expect(t("team.youreIn", { team: "Queen הנמרים" })).toBe("אתם בפנים, \u2067Queen הנמרים\u2069.");
     expect(t.list(["Queen", "ABBA"])).toBe("\u2068Queen\u2069 ו-\u2068ABBA\u2069");
   });
 

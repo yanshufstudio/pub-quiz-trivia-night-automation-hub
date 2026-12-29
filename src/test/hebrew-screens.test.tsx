@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { Pack, RoundDisplayState } from "@/lib/api-types";
+import { LanguageProvider } from "@/i18n/react";
+import type { Pack, RoundDisplayState, RoundHostState } from "@/lib/api-types";
 import { memoryStorage } from "@/test/readable";
 
 /**
@@ -14,6 +15,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 const { PackEditor } = await import("@/app/packs/[id]/PackEditor");
 const { PrintPreview } = await import("@/app/packs/[id]/print/PrintPreview");
 const { TeamPortal } = await import("@/app/play/TeamPortal");
+const { RoundHostDesk } = await import("@/app/host/[code]/RoundHostDesk");
 const { TvDisplay } = await import("@/app/tv/[code]/TvDisplay");
 
 beforeEach(() => vi.stubGlobal("localStorage", memoryStorage()));
@@ -89,6 +91,21 @@ describe("the editor's game language", () => {
   });
 });
 
+describe("a language change still being saved", () => {
+  it("holds back Start live and a second change until it lands", async () => {
+    preview();
+    let land: (res: Response) => void = () => {};
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => (land = resolve))));
+    render(<PackEditor pack={pack} canEdit />);
+    const select = screen.getByLabelText("Game language") as HTMLSelectElement;
+    const start = screen.getByRole("button", { name: "Start live session" }) as HTMLButtonElement;
+    fireEvent.change(select, { target: { value: "en" } });
+    expect([select.disabled, start.disabled]).toEqual([true, true]);
+    await act(async () => land(Response.json({ language: "en" })));
+    expect([select.disabled, start.disabled]).toEqual([false, false]);
+  });
+});
+
 describe("a Hebrew pack on paper", () => {
   it("letters the options in Hebrew and keeps a line that starts in English right to left", () => {
     render(<PrintPreview pack={pack} />);
@@ -134,6 +151,29 @@ describe("the join form", () => {
     await settle();
     expect(fetched).toHaveBeenCalled();
     expect(screen.getByText("Join session")).toBeTruthy();
+  });
+});
+
+describe("an English desk on a Hebrew game", () => {
+  it("reads out the letters and the question as the room sees them", () => {
+    const state = {
+      mode: "ROUND", code: "ABCDE", language: "he", status: "ROUND_OPEN", packTitle: pack.title,
+      roundNumber: 1, totalRounds: 1, totalQuestionsInRound: 1, askedCount: 1, revealedCount: 0,
+      round: { title: "מוזיקה", category: "מוזיקה" }, scoreboardShown: false, countedRounds: 0,
+      tvShowsAll: false, countdown: null, serverNow: new Date().toISOString(),
+      questions: pack.rounds[0].questions, scoreboard: [], teams: [], marks: null,
+    } as unknown as RoundHostState;
+    render(
+      <LanguageProvider lang="en" written="he">
+        <RoundHostDesk
+          code="ABCDE" hostToken="host" state={state} error={null} onError={() => {}}
+          refresh={async () => {}} languages={["en", "he"]} onLanguage={() => {}}
+        />
+      </LanguageProvider>
+    );
+    expect(screen.getAllByText(MIXED)[0].getAttribute("dir")).toBe("rtl");
+    expect(screen.getByText("U2").closest("li")!.textContent).toBe("ב) U2");
+    expect(screen.getByRole("button", { name: "Menu" })).toBeTruthy();
   });
 });
 

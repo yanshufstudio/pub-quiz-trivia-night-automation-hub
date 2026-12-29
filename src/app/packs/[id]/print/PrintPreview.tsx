@@ -6,6 +6,7 @@ import { ArrowLeftIcon } from "@/components/icons";
 import type { Pack, Question } from "@/lib/api-types";
 import { PRINT_SHEETS, printPageTitle, type PrintSheet } from "@/lib/print-sheets";
 import { toLanguage } from "@/i18n";
+import { WrittenText } from "@/components/QuestionText";
 import { LanguageProvider, useT } from "@/i18n/react";
 
 function OptionsLine({ question }: { question: Question }) {
@@ -16,7 +17,7 @@ function OptionsLine({ question }: { question: Question }) {
       {question.options.map((option, i) => (
         <Fragment key={i}>
           {i > 0 ? "   " : null}
-          {t("common.optionLetters")[i]}) <span dir={t.dirOf(option)}>{option}</span>
+          {t("common.optionLetters")[i]}) <WrittenText text={option} />
         </Fragment>
       ))}
     </p>
@@ -100,7 +101,7 @@ function Sheets({ pack }: { pack: Pack }) {
         <header className="border-b-2 border-foreground pb-4">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber">{t(`print.sheets.${tab}`)}</p>
           <h2 className="mt-2 font-serif text-3xl font-bold tracking-tight">
-            <span dir={t.dirOf(pack.title)}>{pack.title}</span>
+            <WrittenText text={pack.title} />
           </h2>
           <p className="mt-1 text-sm text-muted">
             {tab === "questions"
@@ -149,7 +150,7 @@ function ScriptLayout({ pack }: { pack: Pack }) {
             {t("print.roundTitle", { round: round.index + 1, title: round.title })}
           </h3>
           <p className="break-after-avoid text-sm italic text-muted">
-            <span dir={t.dirOf(round.category)}>{round.category}</span>
+            <WrittenText text={round.category} />
           </p>
           <Cue>{t("print.cueRound")}</Cue>
           <ol className="mt-4 space-y-5">
@@ -158,7 +159,7 @@ function ScriptLayout({ pack }: { pack: Pack }) {
                 <div className="flex items-start justify-between gap-4">
                   <p>
                     <span className="me-2 font-bold">{question.index + 1}.</span>
-                    <span dir={t.dirOf(question.text)}>{question.text}</span>
+                    <WrittenText text={question.text} />
                   </p>
                   <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-muted">
                     {t("common.pts", { count: question.points })}
@@ -190,7 +191,7 @@ function AnswerLayout({ pack }: { pack: Pack }) {
             {t("print.roundTitle", { round: round.index + 1, title: round.title })}
           </h3>
           <p className="break-after-avoid mb-3 text-sm italic text-muted">
-            <span dir={t.dirOf(round.category)}>{round.category}</span>
+            <WrittenText text={round.category} />
           </p>
           <table className="w-full border-collapse text-sm">
             <thead>
@@ -206,7 +207,7 @@ function AnswerLayout({ pack }: { pack: Pack }) {
                 <tr key={question.id} className="break-inside-avoid border-b border-line align-top">
                   <td className="py-2.5 font-semibold">{question.index + 1}</td>
                   <td className="py-2.5 pe-4 text-muted">
-                    <span dir={t.dirOf(question.text)}>{question.text}</span>
+                    <WrittenText text={question.text} />
                     {question.hasMedia ? (
                       // eslint-disable-next-line @next/next/no-img-element -- our own API route, not a next/image-optimizable asset
                       <img
@@ -217,7 +218,7 @@ function AnswerLayout({ pack }: { pack: Pack }) {
                     ) : null}
                   </td>
                   <td className="py-2.5 font-semibold text-emerald-800">
-                    <span dir={t.dirOf(question.answer)}>{question.answer}</span>
+                    <WrittenText text={question.answer} />
                   </td>
                   <td className="py-2.5 text-end tabular-nums">{question.points}</td>
                 </tr>
@@ -240,7 +241,7 @@ function QuestionLayout({ pack }: { pack: Pack }) {
             {t("print.roundTitle", { round: round.index + 1, title: round.title })}
           </h3>
           <p className="break-after-avoid mb-3 text-sm italic text-muted">
-            <span dir={t.dirOf(round.category)}>{round.category}</span>
+            <WrittenText text={round.category} />
           </p>
           <ol className="space-y-5">
             {round.questions.map((question) => (
@@ -248,7 +249,7 @@ function QuestionLayout({ pack }: { pack: Pack }) {
                 <div className="flex items-start justify-between gap-4">
                   <p>
                     <span className="me-2 font-bold">{question.index + 1}.</span>
-                    <span dir={t.dirOf(question.text)}>{question.text}</span>
+                    <WrittenText text={question.text} />
                   </p>
                   <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-muted">
                     {t("common.pts", { count: question.points })}
