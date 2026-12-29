@@ -36,7 +36,7 @@ describe("npm run db:deploy", () => {
 
   it("refuses a database whose last migration never finished", async () => {
     await db.execute(`UPDATE "_prisma_migrations" SET "finished_at" = NULL WHERE "migration_name" LIKE '%_add_language'`);
-    expect(() => run("npm run db:deploy")).toThrow(/_add_language started and never finished/);
+    expect(() => run("npm run db:deploy")).toThrow(/_add_language started and has not finished/);
   });
 
   it("refuses a hosted database off Vercel, unless told --remote", () => {

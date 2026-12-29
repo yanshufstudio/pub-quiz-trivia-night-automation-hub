@@ -2,8 +2,8 @@ generator client {
   provider = "prisma-client-js"
 }
 
-// The connection is set in prisma.config.ts (CLI) and src/lib/db.ts (app and
-// migrations on deploy); see .env.example.
+// The connection is set in prisma.config.ts (CLI), src/lib/db.ts (app) and
+// scripts/migrate-deploy.ts (deploys); see .env.example.
 datasource db {
   provider = "sqlite"
 }

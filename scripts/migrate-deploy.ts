@@ -25,6 +25,7 @@ config({ quiet: true });
 const MIGRATIONS = path.resolve(__dirname, "../prisma/migrations");
 const url = process.env.DATABASE_URL ?? "file:./prisma/dev.db";
 
+// The timestamp format Prisma writes.
 const now = () => new Date().toISOString().replace("Z", "+00:00");
 
 async function main() {
@@ -56,8 +57,8 @@ async function main() {
   const failed = rows.find((row) => row.finished_at === null);
   if (failed) {
     throw new Error(
-      `${failed.migration_name} started and never finished. By hand, undo what it changed and set its "rolled_back_at" ` +
-        `in _prisma_migrations to retry it, or complete it and set its "finished_at".`
+      `${failed.migration_name} started and has not finished. If another deploy is running, wait for it and deploy again. ` +
+        `Otherwise, by hand, undo what it changed and set its "rolled_back_at" in _prisma_migrations to retry it, or complete it and set its "finished_at".`
     );
   }
 
@@ -69,10 +70,13 @@ async function main() {
   for (const name of pending) {
     const sql = readFileSync(path.join(MIGRATIONS, name, "migration.sql"), "utf8");
     const id = randomUUID();
-    await db.execute({
-      sql: `INSERT INTO "_prisma_migrations" ("id", "checksum", "migration_name", "started_at") VALUES (?, ?, ?, ?)`,
-      args: [id, createHash("sha256").update(sql).digest("hex"), name, now()],
+    // Conditional, so of two deploys at once only one runs the migration.
+    const claim = await db.execute({
+      sql: `INSERT INTO "_prisma_migrations" ("id", "checksum", "migration_name", "started_at") SELECT ?, ?, ?, ?
+        WHERE NOT EXISTS (SELECT 1 FROM "_prisma_migrations" WHERE "migration_name" = ? AND "rolled_back_at" IS NULL)`,
+      args: [id, createHash("sha256").update(sql).digest("hex"), name, now(), name],
     });
+    if (claim.rowsAffected === 0) throw new Error(`Another deploy is applying ${name}. Deploy again once it has finished.`);
     try {
       await db.executeMultiple(sql);
     } catch (error) {
