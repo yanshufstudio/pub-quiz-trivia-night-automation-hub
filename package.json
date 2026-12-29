@@ -61,5 +61,11 @@
       "effect": "^3.22.1"
     },
     "mysql2": "^3.26.1"
+  },
+  "allowScripts": {
+    "@prisma/engines": false,
+    "esbuild": false,
+    "prisma": false,
+    "unrs-resolver": false
   }
 }
