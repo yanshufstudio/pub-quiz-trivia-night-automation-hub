@@ -27,6 +27,13 @@ export const NAV_LINKS = [
 ] as const;
 
 /**
+ * Below md the sign is a 44px target, for both header rows. The padding is
+ * taken back by the margins, so the sign does not move; the 8px it reaches
+ * down has to fit in the row's gap-y.
+ */
+export const SIGN_TARGET = "max-md:-mt-3.5 max-md:-mb-2 max-md:pt-3.5 max-md:pb-2";
+
+/**
  * The account corner sits AFTER the four links, in the same nav row, rather
  * than becoming a fifth NAV_LINKS entry: it is not a page, its width depends
  * on the signed-in address, and the homepage renders the same pair with its
@@ -63,8 +70,8 @@ export function SiteHeader() {
           md leaves 36px of slack. The cost is that between ~732 and 767px the
           header stacks although one row would just fit: taller there, never
           lopsided. e2e/header-layout.spec.ts pins both sides of md. */}
-      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-5 py-3.5 max-md:justify-center">
-        <Wordmark href="/" className="text-[1.35rem]" />
+      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-3.5 px-5 py-3.5 max-md:justify-center">
+        <Wordmark href="/" className={`text-[1.35rem] ${SIGN_TARGET}`} />
         {/* flex-wrap here too: with an email in the row, five items cannot
             share one line on a 320px phone, so the account corner drops
             under the links rather than widening the page. */}
@@ -76,11 +83,10 @@ export function SiteHeader() {
             -my-1.5 lets the extra 12px reach into the header's own padding
             instead of pushing the header open, so on one row the header is
             exactly as tall as before and every word sits where it did; only
-            the part you can press grew. gap-y-1.5 above matches it, so on a
-            phone, where the nav wraps under the sign, the targets meet the
-            sign's line without overlapping it. So the header grows only where
-            the row wraps: 2px for that gap, plus 12px more on a phone, where
-            the account corner is a second line of targets, 48px instead of 36.
+            the part you can press grew. Below md, where the nav
+            wraps under the sign, gap-y-3.5 leaves room for that and for
+            the 8px the sign's own target reaches down (SIGN_TARGET), so the
+            two never overlap.
 
             AccountNav holds Sign in / Sign out to the same floor, and its
             pending placeholder to the same 48px, so the row does not move
