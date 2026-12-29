@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AccountNav } from "@/components/AccountNav";
 import { LiveScoreboardPreview } from "@/components/LiveScoreboardPreview";
-import { NAV_LINKS } from "@/components/SiteHeader";
+import { NAV_LINKS, SIGN_TARGET } from "@/components/SiteHeader";
 import { Wordmark } from "@/components/Wordmark";
 import { ArrowRightIcon } from "@/components/icons";
 import type { Metadata } from "next";
@@ -44,8 +44,8 @@ export default function Home() {
         {/* The homepage carries its own copy of the site chrome (see
             SiteHeader) rather than rendering that component, so the sign
             can sit straight on the stage with no rule under it. */}
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 max-md:justify-center max-md:gap-y-4">
-          <Wordmark href="/" className="text-[1.5rem]" />
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-4 max-md:justify-center">
+          <Wordmark href="/" className={`text-[1.5rem] ${SIGN_TARGET}`} />
           {/* The account corner rides along with the links here as well —
               the two rows import both from one place so they cannot drift
               apart again the way the labels and Pricing did. */}

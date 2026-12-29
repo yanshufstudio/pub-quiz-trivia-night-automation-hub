@@ -48,9 +48,7 @@ export default function PricingPage() {
   return (
     <>
       <SiteHeader />
-      {/* Links inside a paragraph are underlined, so they do not rely on colour,
-          and padded to a 44px target without moving the lines around them. */}
-      <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-10 [&_p_a]:py-2.5 [&_p_a]:underline [&_p_a]:underline-offset-4">
+      <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-10">
         <h1 className="font-serif text-3xl font-semibold tracking-tight">Pricing</h1>
         <p className="mt-2 text-muted">
           Run a whole quiz night for nothing. Pay only if you run them often.
@@ -98,14 +96,14 @@ export default function PricingPage() {
                 {formatUsd(PRICE_MONTHLY_USD)}
                 <span className="text-base font-normal"> per month</span>
               </p>
-              <p className="mt-1 text-sm text-foreground">
+              <p className="mt-1 text-sm">
                 or {formatUsd(PRICE_ANNUAL_USD)} per year, {ANNUAL_MONTHS_FREE} months free
               </p>
-              <p className="mt-3 text-foreground">
+              <p className="mt-3">
                 New subscribers get a {TRIAL_DAYS}-day free trial, card required. You&apos;re
                 charged when the trial ends, unless you cancel before then.
               </p>
-              <ul className="mt-5 list-disc space-y-2 pl-5 text-foreground">
+              <ul className="mt-5 list-disc space-y-2 pl-5">
                 <li>
                   <span className="font-bold">
                     Pro lifts the {FREE_PACK_ALLOWANCE}-pack limit
@@ -120,20 +118,23 @@ export default function PricingPage() {
           </section>
         </div>
 
-        <p className="mt-5 text-lg text-foreground">
+        <p className="mt-5 text-lg [&_a]:py-2.5 [&_a]:underline [&_a]:underline-offset-4">
           Running quizzes for a venue, or several nights a week? <ContactLink>Get in touch</ContactLink> —
           we&apos;re shaping a plan for you.
         </p>
 
-        <p className="mt-5 text-lg text-foreground">
+        {/* Each link is padded to a 44px target, which moves no lines. The first
+            reaches up and the second down, so that when they land on
+            neighbouring lines neither covers the other. */}
+        <p className="mt-5 text-lg">
           Pro subscriptions are sold by Paddle.com, which acts as the merchant of record and
           handles the payment, the invoice and any sales tax. TriviaFoundry is operated by Yanshuf
           Studio, Israel. How billing, cancellation and refunds work is set out in the{" "}
-          <Link className="font-medium text-amber hover:underline" href="/refunds">
+          <Link className="pt-5 font-medium text-amber underline underline-offset-4" href="/refunds">
             refund policy
           </Link>
           , and the rest of the terms are on the{" "}
-          <Link className="font-medium text-amber hover:underline" href="/terms">
+          <Link className="pb-5 font-medium text-amber underline underline-offset-4" href="/terms">
             terms of service
           </Link>{" "}
           page.
@@ -142,7 +143,7 @@ export default function PricingPage() {
         {/* M11: what the card statement will actually say. A descriptor nobody
             recognises is the most common reason a legitimate charge is disputed,
             and a dispute costs more than the subscription. */}
-        <p className="mt-4 text-lg text-foreground">
+        <p className="mt-4 text-lg">
           Payments are handled by Paddle, our reseller and merchant of record. Your card statement
           will show PADDLE.NET* YANSHUFST, and receipts come from Paddle on behalf of Yanshuf Studio.
         </p>
@@ -174,7 +175,7 @@ export default function PricingPage() {
 
             PRC6: the 30-day fair-use limit is described the same way, with no
             number; its refusal names only the reset date. */}
-        <p className="mt-4 text-foreground">
+        <p className="mt-4">
           To keep the service fair and running for everyone, Pro is subject to fair use: there is a
           daily fair-use limit on each account, a fair-use limit on each account over rolling 30 days
           (lower during the free trial), and a daily safety limit across the whole service. If you reach one,{" "}
