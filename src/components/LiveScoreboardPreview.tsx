@@ -12,15 +12,15 @@ const ROWS = [
 export function LiveScoreboardPreview() {
   return (
     <div
-      className="mt-12 max-w-md rounded-xl border border-white/10 bg-white/5 px-5 py-4 shadow-[0_30px_70px_rgba(0,0,0,0.45)] sm:mt-14"
+      className="w-full max-w-xl rounded-xl border border-white/10 bg-white/5 px-5 py-5 shadow-[0_30px_70px_rgba(0,0,0,0.45)] sm:px-7 sm:py-6"
       role="img"
       aria-label="Live scoreboard showing three teams and their scores updating in real time"
     >
       <div className="flex items-baseline justify-between">
-        <p className="font-mono text-[0.68rem] uppercase tracking-[0.16em] text-stage-muted">
+        <p className="text-sm font-semibold text-stage-muted">
           Round 3 · Live scoreboard
         </p>
-        <span className="inline-flex items-center gap-1.5 font-mono text-[0.68rem] font-semibold tracking-[0.1em] text-mint">
+        <span className="inline-flex items-center gap-1.5 text-sm font-bold text-mint">
           <span className="h-1.5 w-1.5 rounded-full bg-mint motion-safe:animate-pulse" />
           LIVE
         </span>
@@ -30,11 +30,11 @@ export function LiveScoreboardPreview() {
         {ROWS.map((row) => (
           <li
             key={row.rank}
-            className="flex items-center gap-3 border-t border-white/10 py-2 first:border-t-0"
+            className="flex items-center gap-3 border-t border-white/10 py-4 first:border-t-0"
           >
-            <span className="w-4 shrink-0 font-mono text-sm text-stage-muted">{row.rank}</span>
-            <span className="min-w-0 flex-1 truncate text-sm font-medium">{row.team}</span>
-            <span className="flex shrink-0 gap-[3px]">
+            <span className="w-4 shrink-0 font-mono text-base text-stage-muted">{row.rank}</span>
+            <span className="min-w-0 flex-1 leading-tight font-semibold sm:text-xl">{row.team}</span>
+            <span className="flex shrink-0 gap-1">
               <span className="flip-tile" style={{ "--flip-delay": row.delay } as React.CSSProperties}>
                 <span className="flipper">
                   <span className="face front">{row.tens}</span>

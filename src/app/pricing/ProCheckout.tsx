@@ -45,9 +45,6 @@ type Status =
   | { plan: string; hasSubscription: boolean; subscriptionStatus: string | null }
   | "unknown";
 
-/** Reserved so the card does not change height when the session resolves. */
-const SLOT = "mt-6 min-h-[7.5rem]";
-
 export function ProCheckout() {
   const { data: session, isPending } = useSession();
   const signedIn = Boolean(session?.user);
@@ -231,8 +228,11 @@ export function ProCheckout() {
     body = subscribeButtons;
   }
 
+  // Reserves the button's height while the session loads, so a signed-out
+  // visitor's page never moves. Once there is a session, the two-button height
+  // is held while the plan loads, so a host's page moves at most once.
   return (
-    <div className={SLOT}>
+    <div className={signedIn && !status ? "min-h-[6.75rem]" : "min-h-12"}>
       {body}
       {error ? (
         <p role="alert" className="mt-3 text-sm text-red-700">

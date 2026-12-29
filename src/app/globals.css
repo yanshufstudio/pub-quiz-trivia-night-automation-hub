@@ -78,6 +78,19 @@
   --font-mono: var(--font-mono-plex), ui-monospace, monospace;
 }
 
+/* The keyboard's place on the page. The browser's own ring is a thin dark line,
+   which vanishes on the stage. In the base layer so a control with its own
+   focus style keeps it. */
+@layer base {
+  :is(a, button):focus-visible {
+    outline: 3px solid var(--amber);
+    outline-offset: 3px;
+  }
+  .bg-stage :is(a, button):focus-visible {
+    outline-color: var(--gold);
+  }
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
@@ -127,18 +140,6 @@ html:has(.tv-surface) body {
   font-synthesis: none;
   font-weight: 400;
   letter-spacing: 0.005em;
-}
-
-/* The sign's glow. Restraint is the whole trick: the wordmark, the hero's
-   one accent word and the join code — never body text, never more than
-   one glowing thing in view at a time. */
-.sign-glow {
-  text-shadow:
-    0 0 18px rgba(255, 176, 46, 0.55),
-    0 0 42px rgba(255, 176, 46, 0.25);
-}
-.sign-glow-box {
-  box-shadow: 0 0 22px rgba(255, 176, 46, 0.4);
 }
 
 /* A short brass double-rule — the one signature mark repeated wherever a
@@ -243,9 +244,9 @@ html:has(.tv-surface) body {
    digit even with the animation frozen. */
 .flip-tile {
   position: relative;
-  width: 1.6rem;
-  height: 2.15rem;
-  perspective: 220px;
+  width: 2.6rem;
+  height: 3.5rem;
+  perspective: 360px;
 }
 .flip-tile .flipper {
   /* The flipper is a <span>: without display:block its height:100% is
@@ -271,7 +272,7 @@ html:has(.tv-surface) body {
   backface-visibility: hidden;
   font-family: var(--font-mono);
   font-weight: 600;
-  font-size: 1.05rem;
+  font-size: 1.85rem;
   color: var(--gold);
 }
 .flip-tile .face.back {
