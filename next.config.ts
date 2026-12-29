@@ -28,6 +28,35 @@ if (process.env.VERCEL_ENV === "production") {
   }
 }
 
+const isDev = process.env.NODE_ENV === "development";
+
+/** Enforced: directives that nothing on the site, or in Paddle.js, relies on. */
+const CSP_ENFORCED = "base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
+
+/**
+ * The whole policy, report-only: violations go to the browser console, nothing
+ * is blocked. Send it in place of CSP_ENFORCED once a real sandbox checkout on
+ * a preview logs none, apart from Vercel's preview toolbar (vercel.live).
+ * Paddle publishes no list of origins: these were read from the script it
+ * serves (24 Dec 2026).
+ *
+ * - One policy for every page: a client-side navigation keeps the first page's.
+ * - 'unsafe-inline' scripts: Next's own differ per page, and a nonce would make
+ *   every static page dynamic.
+ * - profitwell.com: loaded by Paddle.js.
+ * - Development only: React's eval and the analytics debug script.
+ */
+const CSP_REPORT_ONLY = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline' https://cdn.paddle.com https://public.profitwell.com${
+    isDev ? " 'unsafe-eval' https://va.vercel-scripts.com" : ""
+  }`,
+  "style-src 'self' 'unsafe-inline' https://cdn.paddle.com https://sandbox-cdn.paddle.com",
+  "connect-src 'self' https://www2.profitwell.com",
+  "frame-src https://buy.paddle.com https://sandbox-buy.paddle.com",
+  CSP_ENFORCED,
+].join("; ");
+
 /**
  * Response headers every path gets (L17).
  *
@@ -101,7 +130,18 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   async headers() {
-    return [{ source: "/:path*", headers: [...SECURITY_HEADERS] }];
+    return [
+      { source: "/:path*", headers: [...SECURITY_HEADERS] },
+      // Pages only: a header set here wins over a route's own, and uploaded
+      // images (/api/questions/[id]/media) set a stricter policy themselves.
+      {
+        source: "/((?!api/).*)",
+        headers: [
+          { key: "Content-Security-Policy", value: CSP_ENFORCED },
+          { key: "Content-Security-Policy-Report-Only", value: CSP_REPORT_ONLY },
+        ],
+      },
+    ];
   },
 };
 

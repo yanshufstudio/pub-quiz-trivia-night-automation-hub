@@ -339,7 +339,7 @@ function parseBlind(input: unknown, usage: CallUsage[]): BlindCheck[] {
 
 /** Same comparison a team's answer gets, in both directions. */
 function answersAgree(q: GeneratedQuestion, blind: string): boolean {
-  return isLikelyCorrect(blind, q.answer) || isLikelyCorrect(q.answer, blind);
+  return isLikelyCorrect(blind, q.answer, [], q.type) || isLikelyCorrect(q.answer, blind, [], q.type);
 }
 
 /** By content: a checker returns a new array even when nothing in it changed. */
@@ -390,6 +390,8 @@ export function applyVerdicts(
           text: v.text ?? q.text,
           answer: v.answer ?? q.answer,
           ...(q.type === QUESTION_TYPE.MULTIPLE_CHOICE && v.options ? { options: v.options } : {}),
+          // H1: other spellings of an answer that turned out wrong.
+          ...(v.answer !== undefined && v.answer !== q.answer ? { acceptableAnswers: undefined } : {}),
         };
         if (next.text === q.text && next.answer === q.answer && sameOptions(next.options, q.options)) {
           dropped.push({ id, reason: `${v.reason} (fix gave no correction)`, before });

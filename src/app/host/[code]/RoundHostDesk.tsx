@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ConfirmPanel } from "@/components/ConfirmPanel";
 import { CopyButton } from "@/components/CopyButton";
 import { JoinQr } from "@/components/JoinQr";
-import { QuestionText } from "@/components/QuestionText";
+import { QuestionText, WrittenText } from "@/components/QuestionText";
 import { RoundCountdown } from "@/components/RoundCountdown";
 import { Scoreboard } from "@/components/Scoreboard";
 import { TrophyIcon } from "@/components/icons";
@@ -14,7 +14,7 @@ import { questionMediaUrl } from "@/lib/question-media-url";
 import { questionLabel } from "@/lib/question-number";
 import { noScoresYet, topScorers, winningNames } from "@/lib/scoreboard-summary";
 import { errorText, languageMeta, type Language } from "@/i18n";
-import { useT } from "@/i18n/react";
+import { useGameT, useT } from "@/i18n/react";
 
 /**
  * The host desk for a round-mode game (RM7).
@@ -55,6 +55,7 @@ export function RoundHostDesk({
   onLanguage: (lang: Language) => void;
 }) {
   const t = useT();
+  const game = useGameT();
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState<Confirming>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -143,7 +144,7 @@ export function RoundHostDesk({
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs uppercase tracking-[0.18em] text-gold">{t("desk.hostDesk")}</p>
-            <h1 className="truncate font-serif text-lg font-semibold" dir="auto">
+            <h1 className="truncate font-serif text-lg font-semibold" dir={game.dirOf(state.packTitle)}>
               {state.packTitle}
             </h1>
           </div>
@@ -204,7 +205,7 @@ export function RoundHostDesk({
               <RoundCountdown countdown={state.countdown} serverNow={state.serverNow} className="text-lg" />
             </div>
             {state.round ? (
-              <p className="mt-1 text-sm text-stage-muted" dir="auto">
+              <p className="mt-1 text-sm text-stage-muted" dir={game.dirOf(state.round.title)}>
                 {state.round.title}
               </p>
             ) : null}
@@ -432,6 +433,7 @@ function answeredCount(state: RoundHostState, questionIndex: number) {
 
 function HostQuestion({ question, code, hostToken }: { question: RoundQuestionView; code: string; hostToken: string }) {
   const t = useT();
+  const game = useGameT();
   return (
     <>
       <QuestionText text={question.text} as="h2" className="mt-3 font-serif text-2xl font-semibold leading-snug sm:text-3xl" />
@@ -447,7 +449,7 @@ function HostQuestion({ question, code, hostToken }: { question: RoundQuestionVi
         <ul className="mt-4 grid gap-2 sm:grid-cols-2">
           {question.options.map((option, i) => (
             <li key={option} className="rounded-lg bg-white/5 px-3 py-2 text-sm">
-              {String.fromCharCode(65 + i)}) <span dir="auto">{option}</span>
+              {game("common.optionLetters")[i]}) <WrittenText text={option} />
             </li>
           ))}
         </ul>
@@ -510,6 +512,7 @@ function AddPaperTeam({
   onAddPaper: (name: string) => Promise<void>;
 }) {
   const t = useT();
+  const game = useGameT();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   return (
@@ -538,7 +541,7 @@ function AddPaperTeam({
             value={name}
             maxLength={40}
             onChange={(e) => setName(e.target.value)}
-            dir="auto"
+            dir={game.dirOf(name)}
             className="h-12 min-w-0 flex-1 rounded-xl border border-white/15 bg-white px-3 text-base text-stage outline-none focus:ring-2 focus:ring-gold"
           />
           <button
@@ -572,9 +575,7 @@ function TeamList({
       <ul className="mt-3 space-y-2">
         {state.teams.map((team) => (
           <li key={team.id} className="flex items-center justify-between gap-3 rounded-lg bg-white/5 px-3 py-2.5">
-            <span dir="auto" className="min-w-0 truncate">
-              {team.name}
-            </span>
+            <WrittenText text={team.name} className="min-w-0 truncate" />
             <span className="flex shrink-0 items-center gap-2">
               {team.isPaper ? (
                 <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs text-stage-muted">{t("desk.paper")}</span>
@@ -626,6 +627,7 @@ function Marking({
   onClearTotal: (teamId: string) => Promise<void>;
 }) {
   const t = useT();
+  const game = useGameT();
   const marks = state.marks ?? [];
   // A phone team that sat the round out (joined late) has nothing to mark.
   // Paper teams are named under the grid, not in it, so no row runs off the
@@ -645,7 +647,7 @@ function Marking({
           {state.questions.map((q) => (
             <li key={q.id}>
               <span className="text-gold">{t("common.questionShort", { question: q.index + 1 })}</span>{" "}
-              <span dir="auto">{q.answer}</span>
+              <WrittenText text={q.answer} />
             </li>
           ))}
         </ol>
@@ -669,9 +671,8 @@ function Marking({
                     <th
                       scope="row"
                       className="sticky start-0 z-[1] max-w-28 truncate bg-stage-panel px-2 text-start font-medium sm:max-w-40"
-                      dir="auto"
                     >
-                      {row.name}
+                      <WrittenText text={row.name} />
                     </th>
                     {state.questions.map((q) => {
                       const answer = row.answers.find((a) => a.questionIndex === q.index);
@@ -698,9 +699,7 @@ function Marking({
                               answer.isCorrect ? "bg-emerald-500/20 text-emerald-100" : "bg-red-500/15 text-red-100"
                             }`}
                           >
-                            <span dir="auto" className="truncate">
-                              {answer.text}
-                            </span>
+                            <WrittenText text={answer.text} className="truncate" />
                             <span aria-hidden className="shrink-0 font-bold">
                               {answer.isCorrect ? "✓" : "✗"}
                             </span>
@@ -716,7 +715,7 @@ function Marking({
         ) : null}
         {onPaper.length > 0 ? (
           <p className="mt-4 text-sm text-stage-muted">
-            {t.rich("desk.onPaper", { names: <span dir="auto">{t.list(onPaper)}</span> })}
+            {t.rich("desk.onPaper", { names: <span dir={game.dirOf(onPaper.join(" "))}>{t.list(onPaper)}</span> })}
           </p>
         ) : null}
       </div>
@@ -761,8 +760,8 @@ function RoundTotalRow({
   return (
     <li className="rounded-lg bg-white/5 px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        <span dir="auto" className="min-w-0 flex-1 truncate font-medium">
-          {row.name}
+        <span className="min-w-0 flex-1 truncate font-medium">
+          <WrittenText text={row.name} />
         </span>
         <span className="text-sm tabular-nums text-stage-muted">
           {row.typed !== null
@@ -949,15 +948,17 @@ function DeskMenu({
 
 function Ended({ state }: { state: RoundHostState }) {
   const t = useT();
+  const game = useGameT();
   const { winners, topScore } = topScorers(state.scoreboard);
+  const names = winningNames(t, winners);
   return (
     <section className="rounded-2xl bg-white/5 p-4 sm:p-6">
       <TrophyIcon className="h-9 w-9 text-gold" />
       <p className="mt-4 text-xs font-semibold uppercase tracking-[0.2em] text-gold">
         {winners.length > 1 ? t("desk.champions") : t("desk.champion")}
       </p>
-      <h2 className="mt-2 font-serif text-4xl font-semibold leading-tight" dir="auto">
-        {winningNames(t, winners)}
+      <h2 className="mt-2 font-serif text-4xl font-semibold leading-tight" dir={game.dirOf(names)}>
+        {names}
       </h2>
       {winners.length > 0 ? (
         <p className="mt-2 text-stage-muted">

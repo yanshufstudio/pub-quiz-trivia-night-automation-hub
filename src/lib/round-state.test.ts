@@ -76,6 +76,13 @@ describe("every round action from every state", () => {
   }
 });
 
+describe("a refusal", () => {
+  it("names its message, so a Hebrew desk can say it in Hebrew, and keeps its English words", () => {
+    const plan = planRoundAction(CASES.openPartly.state, { action: "close_round" }, ROUND_LENGTHS, NOW);
+    expect(plan).toEqual({ ok: false, code: "askAllFirst", error: "Ask every question in the round before closing it" });
+  });
+});
+
 describe("what each allowed action does", () => {
   function data(state: RoundSessionState, action: RoundAction, extra: object = {}) {
     const plan = planRoundAction(state, { ...input(action), ...extra }, ROUND_LENGTHS, NOW);
