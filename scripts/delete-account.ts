@@ -14,6 +14,7 @@
  * DATABASE_AUTH_TOKEN, NEXT_PUBLIC_PADDLE_ENV, PADDLE_API_KEY (able to read
  * customers and to read and write subscriptions) and the price ids.
  */
+import "dotenv/config"; // Prisma 7 no longer reads .env itself.
 import type { Subscription } from "@paddle/paddle-node-sdk";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
