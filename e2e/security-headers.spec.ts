@@ -15,8 +15,8 @@ const EXPECTED: Record<string, string> = {
   "permissions-policy":
     'camera=("https://buy.paddle.com" "https://sandbox-buy.paddle.com"), microphone=(), geolocation=()',
   "x-content-type-options": "nosniff",
-  "content-security-policy": "base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'",
 };
+const PAGE_CSP = "base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
 
 // A static page, a dynamic page, an API route, and the two surfaces that carry
 // something worth not leaking.
@@ -29,6 +29,8 @@ for (const path of PATHS) {
     for (const [key, value] of Object.entries(EXPECTED)) {
       expect(headers[key], `${path} -> ${key}`).toBe(value);
     }
+    // Pages only: an API route sets its own policy where it needs one.
+    expect(headers["content-security-policy"]).toBe(path.startsWith("/api/") ? undefined : PAGE_CSP);
   });
 }
 
@@ -66,7 +68,7 @@ test("the camera allowlist names Paddle's checkout origins and nothing else", as
   expect(policy).toContain("geolocation=()");
 });
 
-test("the report-only policy covers what the pages load, and reports what it does not", async ({ page }) => {
+test("the report-only policy covers the public pages and the listed Paddle origins, and reports any other", async ({ page }) => {
   const violations: string[] = [];
   await page.exposeFunction("recordViolation", (v: string) => violations.push(v));
   await page.addInitScript(() => {
@@ -89,13 +91,7 @@ test("the report-only policy covers what the pages load, and reports what it doe
       ([tag, url]) =>
         new Promise((done) => {
           const el = document.createElement(tag);
-          el.onload = el.onerror = done;
-          if (el instanceof HTMLLinkElement) {
-            el.rel = "stylesheet";
-            el.href = url;
-          } else {
-            (el as HTMLScriptElement | HTMLIFrameElement).src = url;
-          }
+          Object.assign(el, { rel: "stylesheet", href: url, src: url, onload: done, onerror: done });
           document.body.append(el);
         }),
       [tag, url]

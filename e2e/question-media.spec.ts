@@ -51,9 +51,8 @@ test("a team sees the picture, and a stranger cannot fetch it", async ({ browser
   });
   expect(uploaded.status(), await uploaded.text()).toBe(201);
 
-  // As served, not as the route sets it: a header from next.config.ts wins over
-  // the route's own.
-  const served = await host.api.get(`/api/questions/${first}/media`);
+  // As served: a next.config.ts header would win over the route's own.
+  const served = await host.api.get(questionMediaUrl(first));
   expect(served.status()).toBe(200);
   expect(served.headers()["content-security-policy"]).toBe("default-src 'none'; sandbox");
 
