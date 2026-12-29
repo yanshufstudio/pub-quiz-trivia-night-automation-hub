@@ -15,18 +15,21 @@
  * customers and to read and write subscriptions) and the price ids.
  */
 import type { Subscription } from "@paddle/paddle-node-sdk";
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getPaddle } from "@/lib/paddle/client";
 import { paddleEnv } from "@/lib/paddle/config";
 import { priceOwnership } from "@/lib/paddle/prices";
 
-type Account = { email: string; creator: { id: string; paddleCustomerId: string | null; paddleSubscriptionId: string | null } | null };
+type Account = Prisma.UserGetPayload<{ include: { creator: true } }>;
 
 /**
  * Every subscription still able to charge this account, as Paddle reports it.
  *
- * Asked by email as well as by our own row, which only knows what a webhook
- * told it. Throws if one of them cannot be placed.
+ * Reads every live subscription rather than this customer's: the buyer can
+ * change the email in the checkout, so an account's subscription can sit under
+ * a customer we have never recorded. The checkout's creator id finds it.
+ * Throws if one under this account's own customer cannot be placed.
  */
 async function liveSubscriptions({ email, creator }: Account): Promise<Subscription[]> {
   const paddle = getPaddle();
@@ -36,22 +39,18 @@ async function liveSubscriptions({ email, creator }: Account): Promise<Subscript
   // with the wrong environment's key would only come back empty.
   if (boundId) found.set(boundId, await paddle.subscriptions.get(boundId));
 
-  const customerIds = new Set(creator?.paddleCustomerId ? [creator.paddleCustomerId] : []);
+  const customerIds = new Set([creator?.paddleCustomerId]);
   for await (const customer of paddle.customers.list({ email: [email], status: ["active", "archived"] })) {
     customerIds.add(customer.id);
   }
-  if (customerIds.size > 0) {
-    const live = paddle.subscriptions.list({
-      customerId: [...customerIds],
-      status: ["active", "trialing", "past_due", "paused"],
-    });
-    for await (const sub of live) found.set(sub.id, sub);
-  }
+  const live = paddle.subscriptions.list({ status: ["active", "trialing", "past_due", "paused"], perPage: 200 });
+  for await (const sub of live) found.set(sub.id, sub);
 
   return [...found.values()].filter((sub) => {
     if (sub.status === "canceled") return false;
     const creatorId = (sub.customData as { creatorId?: unknown } | null)?.creatorId;
     if (sub.id === boundId || (creator && creatorId === creator.id)) return true;
+    if (!customerIds.has(sub.customerId)) return false;
     // The Paddle account also sells another product (prices.ts).
     if (priceOwnership(sub.items.map((item) => item.price?.id)) === "foreign") {
       console.log(`Leaving ${sub.id} alone: not a TriviaFoundry price.`);
@@ -62,6 +61,11 @@ async function liveSubscriptions({ email, creator }: Account): Promise<Subscript
 }
 
 export async function deleteAccount(address: string, confirm: boolean): Promise<"preview" | "cancelled" | "deleted"> {
+  // Sandbox knows nothing of a real subscription, so "nothing live" there would
+  // delete a paying customer's account.
+  if (paddleEnv() !== "production" && !(process.env.DATABASE_URL ?? "file:").startsWith("file:")) {
+    throw new Error("NEXT_PUBLIC_PADDLE_ENV must be production to delete from a hosted database.");
+  }
   const email = address.trim().toLowerCase();
   const user = await db.user.findUnique({ where: { email }, include: { creator: true } });
   if (!user) throw new Error(`No account for ${email}`);
@@ -70,6 +74,10 @@ export async function deleteAccount(address: string, confirm: boolean): Promise<
   const live = await liveSubscriptions(user);
   console.log(`${email}: account ${user.id}, Paddle ${paddleEnv()}, ${live.length} live subscription(s)`);
   for (const sub of live) console.log(`  ${sub.id} ${sub.status}, next charge ${sub.nextBilledAt ?? "none"}`);
+  if (creator?.proPeriodStartedAt) {
+    // What /refunds decides by, and gone once the account is.
+    console.log(`  ${creator.proPacksGeneratedInPeriod} Pro pack(s) since ${creator.proPeriodStartedAt.toISOString()}. Settle any refund first.`);
+  }
   if (!confirm) return "preview";
 
   if (live.length > 0) {
@@ -85,6 +93,8 @@ export async function deleteAccount(address: string, confirm: boolean): Promise<
     if (creator) {
       // Games on their own packs go with the packs; this is the rest.
       await tx.session.deleteMany({ where: { creatorId: creator.id } });
+      // The claim stays, so a second trial is still refused; the id does not.
+      await tx.trialClaim.updateMany({ where: { creatorId: creator.id }, data: { subscriptionId: "" } });
       // Fails if a new subscription arrived since Paddle was asked.
       await tx.creator.delete({ where: { id: creator.id, AND: { paddleSubscriptionId: creator.paddleSubscriptionId } } });
     }
@@ -94,9 +104,8 @@ export async function deleteAccount(address: string, confirm: boolean): Promise<
 }
 
 async function main() {
-  const args = process.argv.slice(2);
-  const [email] = args;
-  if (!email?.includes("@") || args.length > 2 || (args.length === 2 && args[1] !== "--confirm")) {
+  const [email, flag, ...rest] = process.argv.slice(2);
+  if (!email?.includes("@") || (flag !== undefined && flag !== "--confirm") || rest.length > 0) {
     throw new Error("Usage: npm run delete-account -- <email> [--confirm]");
   }
   const outcome = {
@@ -104,7 +113,7 @@ async function main() {
     cancelled: "Nothing deleted yet. Run the same command again in a minute to delete the account.",
     deleted: "Account deleted.",
   };
-  console.log(outcome[await deleteAccount(email, args.length === 2)]);
+  console.log(outcome[await deleteAccount(email, flag === "--confirm")]);
 }
 
 if (process.argv[1]?.endsWith("delete-account.ts")) {

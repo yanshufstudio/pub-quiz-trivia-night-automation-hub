@@ -11,11 +11,12 @@ import { signInTestHost, type TestHost } from "./auth-fixture";
  * failure here asserts the same thing: the account is still there.
  */
 
-type Sub = { id: string; status: string; customData: { creatorId: string } | null; items: { price: { id: string } }[] };
+type Sub = { id: string; status: string; customerId: string; customData: { creatorId: string } | null; items: { price: { id: string } }[] };
 
 const sub = (id: string, creatorId: string | null, status = "active", priceId = "pri_monthly_test"): Sub => ({
   id,
   status,
+  customerId: "ctm_test",
   customData: creatorId ? { creatorId } : null,
   items: [{ price: { id: priceId } }],
 });
@@ -82,22 +83,19 @@ describe("deleteAccount", () => {
     await expectAccountKept(host);
   });
 
-  it.each(["active", "trialing", "past_due", "paused"])(
-    "cancels a subscription that is %s immediately, and deletes only on the next run",
-    async (status) => {
-      const host = await subscribedHost();
-      const paddle = fakePaddle([sub(host.subId, host.id, status)]);
+  it("cancels immediately, and deletes only on the next run", async () => {
+    const host = await subscribedHost();
+    const paddle = fakePaddle([sub(host.subId, host.id)]);
 
-      expect(await deleteAccount(host.email, true)).toBe("cancelled");
-      expect(paddle.cancel).toHaveBeenCalledExactlyOnceWith(host.subId, { effectiveFrom: "immediately" });
-      await expectAccountKept(host);
+    expect(await deleteAccount(host.email, true)).toBe("cancelled");
+    expect(paddle.cancel).toHaveBeenCalledExactlyOnceWith(host.subId, { effectiveFrom: "immediately" });
+    await expectAccountKept(host);
 
-      expect(await deleteAccount(host.email, true)).toBe("deleted");
-      expect(paddle.cancel).toHaveBeenCalledTimes(1);
-      expect(await db.user.findUnique({ where: { id: host.userId } })).toBeNull();
-      expect(await db.creator.findUnique({ where: { id: host.id } })).toBeNull();
-    }
-  );
+    expect(await deleteAccount(host.email, true)).toBe("deleted");
+    expect(paddle.cancel).toHaveBeenCalledTimes(1);
+    expect(await db.user.findUnique({ where: { id: host.userId } })).toBeNull();
+    expect(await db.creator.findUnique({ where: { id: host.id } })).toBeNull();
+  });
 
   it("does not take our own row's word that a subscription is cancelled", async () => {
     const host = await subscribedHost();
@@ -129,12 +127,38 @@ describe("deleteAccount", () => {
     await expectAccountKept(host);
   });
 
-  it("finds a subscription our database never recorded", async () => {
+  it.each(["active", "trialing", "past_due", "paused"])(
+    "finds a subscription that is %s, which our database never recorded, under another email address",
+    async (status) => {
+      const host = await signInTestHost();
+      const paddle = fakePaddle([{ ...sub("sub_unrecorded", host.id, status), customerId: "ctm_other_email" }]);
+      expect(await deleteAccount(host.email, true)).toBe("cancelled");
+      expect(paddle.cancel).toHaveBeenCalledWith("sub_unrecorded", { effectiveFrom: "immediately" });
+      await expectAccountKept(host);
+    }
+  );
+
+  it("ignores another customer's subscription", async () => {
     const host = await signInTestHost();
-    const paddle = fakePaddle([sub("sub_missed_webhook", host.id)]);
-    expect(await deleteAccount(host.email, true)).toBe("cancelled");
-    expect(paddle.cancel).toHaveBeenCalledWith("sub_missed_webhook", { effectiveFrom: "immediately" });
+    const paddle = fakePaddle([{ ...sub("sub_theirs", "another-creator"), customerId: "ctm_theirs" }]);
+    expect(await deleteAccount(host.email, true)).toBe("deleted");
+    expect(paddle.cancel).not.toHaveBeenCalled();
+  });
+
+  it("refuses a hosted database while Paddle is the sandbox", async () => {
+    const host = await signInTestHost();
+    fakePaddle([]);
+    vi.stubEnv("DATABASE_URL", "libsql://production.example");
+    await expect(deleteAccount(host.email, true)).rejects.toThrow(/must be production/);
     await expectAccountKept(host);
+  });
+
+  it("keeps the trial claim but not the subscription id in it", async () => {
+    const host = await signInTestHost();
+    fakePaddle([]);
+    await db.trialClaim.create({ data: { mailboxKey: host.id, creatorId: host.id, subscriptionId: "sub_trial" } });
+    expect(await deleteAccount(host.email, true)).toBe("deleted");
+    expect((await db.trialClaim.findUniqueOrThrow({ where: { mailboxKey: host.id } })).subscriptionId).toBe("");
   });
 
   it("leaves the customer's subscription to the other product alone", async () => {

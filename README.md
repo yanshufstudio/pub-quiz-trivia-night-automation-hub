@@ -112,7 +112,8 @@ breaking config change.
   It cancels the Paddle subscription immediately and will not delete the account
   until Paddle reports nothing live, so a subscriber takes two runs. Do not
   delete the rows by hand: that leaves the subscription charging. It makes no
-  refund; those follow `/refunds`. `PADDLE_API_KEY` needs permission to read
+  refund, so settle one under `/refunds` before the deleting run: the pack count
+  it is decided by goes with the account. `PADDLE_API_KEY` needs permission to read
   customers and to read and write subscriptions.
 
 No API key yet? `POST /api/packs/seed` creates a small static demo pack so you
