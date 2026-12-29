@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { PrismaLibSQL } from "@prisma/adapter-libsql";
+import { PrismaLibSql } from "@prisma/adapter-libsql";
 
 /**
  * `reviewNotes` is support data about a generated pack (ACC2) — which
@@ -14,13 +14,10 @@ const OMIT = { quizPack: { reviewNotes: true } } as const;
  * A libSQL-backed client is the same code path locally and in production:
  * a local `file:` path (the default, unset DATABASE_URL) or a real hosted
  * Turso database (DATABASE_URL=libsql://..., DATABASE_AUTH_TOKEN set) — see
- * .env.example. This replaces Prisma's previous native query-engine binary,
- * which needs a writable local file on disk and doesn't survive a
- * serverless deploy's ephemeral/read-only filesystem or per-invocation cold
- * starts (see prisma.config.ts for the CLI side of this same change).
+ * .env.example.
  */
 function createClient() {
-  const adapter = new PrismaLibSQL({
+  const adapter = new PrismaLibSql({
     url: process.env.DATABASE_URL ?? "file:./prisma/dev.db",
     authToken: process.env.DATABASE_AUTH_TOKEN,
   });

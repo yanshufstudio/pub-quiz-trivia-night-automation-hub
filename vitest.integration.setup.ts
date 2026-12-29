@@ -8,7 +8,7 @@ export default function setup() {
   if (existsSync(testDbPath)) rmSync(testDbPath);
   if (existsSync(`${testDbPath}-journal`)) rmSync(`${testDbPath}-journal`);
 
-  execSync("npx prisma migrate deploy", {
+  execSync("npm run db:deploy", {
     cwd: __dirname,
     env: { ...process.env, DATABASE_URL: `file:${testDbPath}` },
     stdio: "inherit",

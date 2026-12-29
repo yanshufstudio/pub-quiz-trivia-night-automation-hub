@@ -18,7 +18,7 @@ the e2e one:
 
 ```bash
 export DATABASE_URL="file:$PWD/prisma/verify.db"
-npx prisma migrate deploy
+npm run db:deploy
 # then, with the env from playwright.config.ts plus:
 #   BETTER_AUTH_URL=http://localhost:<port>
 #   SIGN_IN_EMAIL_CAPTURE=1  RESEND_API_KEY=""   (enables the code readback route)

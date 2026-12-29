@@ -54,69 +54,87 @@ export default function PricingPage() {
           Run a whole quiz night for nothing. Pay only if you run them often.
         </p>
 
+        {/* Each card is two shared rows (subgrid), what you get and then the
+            button, so both main buttons start on one line however long either
+            list is or whatever ProCheckout shows under its first button.
+            Free's padding is 2px more to make up for Pro's thicker border, which
+            keeps the buttons the same width. */}
         <div className="mt-8 grid gap-5 sm:grid-cols-2">
-          <section className="rounded-2xl border border-line bg-background p-6" aria-labelledby="plan-free">
-            <h2 id="plan-free" className="font-serif text-xl font-semibold tracking-tight">
-              Free
-            </h2>
-            <p className="mt-3 text-3xl font-semibold">{formatUsd(0)}</p>
-            <p className="mt-1 text-sm text-muted">A free account, no card</p>
-            <ul className="mt-5 list-disc space-y-2 pl-5 text-muted">
-              {FREE_FEATURES.map((feature) => (
-                <li key={feature}>{feature}</li>
-              ))}
-            </ul>
+          <section
+            className="row-span-2 grid grid-rows-subgrid rounded-2xl border border-line p-[calc(1.5rem+2px)]"
+            aria-labelledby="plan-free"
+          >
+            <div>
+              <h2 id="plan-free" className="font-serif text-xl font-semibold tracking-tight">
+                Free
+              </h2>
+              <p className="mt-3 text-3xl font-semibold">{formatUsd(0)}</p>
+              <p className="mt-1 text-sm text-muted">A free account, no card</p>
+              <ul className="mt-5 list-disc space-y-2 pl-5 text-muted">
+                {FREE_FEATURES.map((feature) => (
+                  <li key={feature}>{feature}</li>
+                ))}
+              </ul>
+            </div>
             <Link
               href="/create"
-              className="mt-6 inline-flex h-11 items-center rounded-xl bg-amber px-4 text-sm font-semibold text-white hover:bg-amber-hover"
+              className="inline-flex min-h-12 w-full items-center justify-center self-start rounded-xl border border-amber px-4 text-sm font-semibold text-amber transition-colors hover:bg-amber hover:text-white"
             >
               Write a quiz
             </Link>
           </section>
 
-          <section className="rounded-2xl border border-line bg-background p-6" aria-labelledby="plan-pro">
-            <h2 id="plan-pro" className="font-serif text-xl font-semibold tracking-tight">
-              Pro
-            </h2>
-            <p className="mt-3 text-3xl font-semibold">
-              {formatUsd(PRICE_MONTHLY_USD)}
-              <span className="text-base font-normal text-muted"> per month</span>
-            </p>
-            <p className="mt-1 text-sm text-muted">
-              or {formatUsd(PRICE_ANNUAL_USD)} per year, {ANNUAL_MONTHS_FREE} months free
-            </p>
-            <p className="mt-3 text-sm text-muted">
-              New subscribers get a {TRIAL_DAYS}-day free trial, card required. You&apos;re
-              charged when the trial ends, unless you cancel before then.
-            </p>
-            <ul className="mt-5 list-disc space-y-2 pl-5 text-muted">
-              <li>
-                <span className="font-medium text-foreground">
-                  Pro lifts the {FREE_PACK_ALLOWANCE}-pack limit
-                </span>{" "}
-                — to a fair-use allowance, with room for several quizzes a week
-              </li>
-              <li>Everything in Free</li>
-              <li>Cancel whenever you like; your packs stay yours</li>
-            </ul>
+          <section
+            className="paper-sheet row-span-2 grid grid-rows-subgrid rounded-2xl border-[3px] border-amber p-6"
+            aria-labelledby="plan-pro"
+          >
+            <div>
+              <h2 id="plan-pro" className="font-serif text-xl font-semibold tracking-tight">
+                Pro
+              </h2>
+              <p className="mt-3 text-3xl font-semibold">
+                {formatUsd(PRICE_MONTHLY_USD)}
+                <span className="text-base font-normal"> per month</span>
+              </p>
+              <p className="mt-1 text-sm">
+                or {formatUsd(PRICE_ANNUAL_USD)} per year, {ANNUAL_MONTHS_FREE} months free
+              </p>
+              <p className="mt-3">
+                New subscribers get a {TRIAL_DAYS}-day free trial, card required. You&apos;re
+                charged when the trial ends, unless you cancel before then.
+              </p>
+              <ul className="mt-5 list-disc space-y-2 pl-5">
+                <li>
+                  <span className="font-bold">
+                    Pro lifts the {FREE_PACK_ALLOWANCE}-pack limit
+                  </span>{" "}
+                  — to a fair-use allowance, with room for several quizzes a week
+                </li>
+                <li>Everything in Free</li>
+                <li>Cancel whenever you like; your packs stay yours</li>
+              </ul>
+            </div>
             <ProCheckout />
           </section>
         </div>
 
-        <p className="mt-5 text-muted">
+        <p className="mt-5 text-lg [&_a]:py-2.5 [&_a]:underline [&_a]:underline-offset-4">
           Running quizzes for a venue, or several nights a week? <ContactLink>Get in touch</ContactLink> —
           we&apos;re shaping a plan for you.
         </p>
 
-        <p className="mt-8 text-muted">
+        {/* Each link is padded to a 44px target, which moves no lines. The first
+            reaches up and the second down, so that when they land on
+            neighbouring lines neither covers the other. */}
+        <p className="mt-5 text-lg">
           Pro subscriptions are sold by Paddle.com, which acts as the merchant of record and
           handles the payment, the invoice and any sales tax. TriviaFoundry is operated by Yanshuf
           Studio, Israel. How billing, cancellation and refunds work is set out in the{" "}
-          <Link className="font-medium text-amber hover:underline" href="/refunds">
+          <Link className="pt-5 font-medium text-amber underline underline-offset-4" href="/refunds">
             refund policy
           </Link>
           , and the rest of the terms are on the{" "}
-          <Link className="font-medium text-amber hover:underline" href="/terms">
+          <Link className="pb-5 font-medium text-amber underline underline-offset-4" href="/terms">
             terms of service
           </Link>{" "}
           page.
@@ -125,7 +143,7 @@ export default function PricingPage() {
         {/* M11: what the card statement will actually say. A descriptor nobody
             recognises is the most common reason a legitimate charge is disputed,
             and a dispute costs more than the subscription. */}
-        <p className="mt-4 text-muted">
+        <p className="mt-4 text-lg">
           Payments are handled by Paddle, our reseller and merchant of record. Your card statement
           will show PADDLE.NET* YANSHUFST, and receipts come from Paddle on behalf of Yanshuf Studio.
         </p>
@@ -157,7 +175,7 @@ export default function PricingPage() {
 
             PRC6: the 30-day fair-use limit is described the same way, with no
             number; its refusal names only the reset date. */}
-        <p className="mt-4 text-sm text-muted">
+        <p className="mt-4">
           To keep the service fair and running for everyone, Pro is subject to fair use: there is a
           daily fair-use limit on each account, a fair-use limit on each account over rolling 30 days
           (lower during the free trial), and a daily safety limit across the whole service. If you reach one,{" "}

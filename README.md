@@ -48,7 +48,8 @@ throwaway DB and dev server, so it never touches `prisma/dev.db`).
 ```bash
 npm install
 cp .env.example .env   # then fill in ANTHROPIC_API_KEY
-npx prisma migrate dev
+npx prisma generate
+npm run db:deploy
 npm run dev
 ```
 
@@ -64,12 +65,15 @@ memory, so neither survives past one request. Both pieces are swappable
 purely through environment variables — no code changes:
 
 - **Database**: Prisma connects via a libSQL driver adapter
-  (`prisma.config.ts` for the CLI, `src/lib/db.ts` for the app itself), which
-  speaks the same protocol against a local file or a real hosted database.
+  (`src/lib/db.ts`), which speaks the same protocol against a local file or a real hosted database.
   Create one with [Turso](https://turso.tech) (`turso db create <name>`),
   then set `DATABASE_URL` to its `libsql://...` URL and `DATABASE_AUTH_TOKEN`
   to a token from `turso db tokens create <name>`. Run
-  `npx prisma migrate deploy` once against that URL before first traffic.
+  `npm run db:deploy -- --remote` once against that URL before first traffic
+  (Prisma 7's own `migrate deploy` refuses a `libsql://` URL). Vercel builds run
+  it too; anywhere else, without `--remote`, it only touches a local file, so
+  on another host use the build command
+  `npx prisma generate && npm run db:deploy -- --remote && npx next build`.
 - **Rate limiting**: set `UPSTASH_REDIS_REST_URL` and
   `UPSTASH_REDIS_REST_TOKEN` (from a free database at
   [Upstash](https://console.upstash.com)) and `src/lib/rate-limit.ts`
@@ -105,6 +109,16 @@ breaking config change.
   status on every `subscription.*` event (`src/lib/paddle/plan.ts`). A refund
   on its own sends no subscription event, so a refund is always paired with an
   immediate cancel of the subscription, which is what switches Pro off.
+
+- **Deletion requests**: nothing in the app deletes an account; `/privacy` asks
+  for an email. Use `npm run delete-account -- <email>` with the environment of
+  the deployment the account is on (it only reports until you add `--confirm`).
+  It cancels the Paddle subscription immediately and will not delete the account
+  until Paddle reports nothing live, so a subscriber takes two runs. Do not
+  delete the rows by hand: that leaves the subscription charging. It makes no
+  refund, so settle one under `/refunds` before the deleting run: the pack count
+  it is decided by goes with the account. `PADDLE_API_KEY` needs permission to read
+  customers and to read and write subscriptions.
 
 No API key yet? `POST /api/packs/seed` creates a small static demo pack so you
 can exercise the editor, Print preview, and live session flow without calling
@@ -392,10 +406,6 @@ carry a `rememberMe`.
 - The `hostToken`/`ADMIN_TOKEN` model assumes one operator per deployment,
   not a distributed multi-tenant service — that's unchanged regardless of
   which database/rate-limiter backend is configured.
-- `npm audit` reports 3 high-severity findings, all from the same
-  dev-time-only chain (`prisma` CLI → `@prisma/config` → `deepmerge-ts`, a
-  stack-exhaustion issue). Not reachable by the running app; no fix is
-  available yet without moving to an unstable `prisma@8` release candidate.
 
 ## Project docs
 
