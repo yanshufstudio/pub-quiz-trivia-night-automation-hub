@@ -3,6 +3,7 @@ import type { Session } from "@prisma/client";
 import type { z } from "zod";
 import { db } from "@/lib/db";
 import { isValidHostToken } from "@/lib/host-auth";
+import { apiError } from "@/lib/api-error";
 import { hostSessionForRequest, unauthorized } from "@/lib/auth-guard";
 
 /**
@@ -22,15 +23,15 @@ export async function hostSessionRequest<T extends { hostToken: string }>(
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return { ok: false, response: NextResponse.json({ error: "Invalid request" }, { status: 400 }) };
+    return { ok: false, response: NextResponse.json(apiError("invalidRequest"), { status: 400 }) };
   }
 
   const session = await db.session.findUnique({ where: { code: code.toUpperCase() } });
   if (!session) {
-    return { ok: false, response: NextResponse.json({ error: "Session not found" }, { status: 404 }) };
+    return { ok: false, response: NextResponse.json(apiError("sessionNotFound"), { status: 404 }) };
   }
   if (!isValidHostToken(session.hostToken, parsed.data.hostToken)) {
-    return { ok: false, response: NextResponse.json({ error: "Invalid host key" }, { status: 401 }) };
+    return { ok: false, response: NextResponse.json(apiError("badHostKey"), { status: 401 }) };
   }
   return { ok: true, session, body: parsed.data };
 }

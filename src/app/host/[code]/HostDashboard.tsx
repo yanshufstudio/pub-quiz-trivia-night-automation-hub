@@ -14,7 +14,7 @@ import { buildHostUrl } from "@/lib/join-url";
 import { questionMediaUrl } from "@/lib/question-media-url";
 import type { HostSessionState, HostTeam, RoundHostState, SessionQuestion } from "@/lib/api-types";
 import { RoundHostDesk } from "./RoundHostDesk";
-import { errorText, getT, isLanguage, LANGUAGES, toLanguage, type Language } from "@/i18n";
+import { errorText, getT, isOffered, offeredLanguages, toLanguage, type Language } from "@/i18n";
 import { LanguageProvider, useT } from "@/i18n/react";
 
 /** Same-origin `<img>` at the question's own media route — never a URL held
@@ -81,7 +81,7 @@ export function HostDashboard({ code }: { code: string }) {
     // `hydrated`, keeps the first paint identical on server and client.
     const picked = readDeskLanguage(code);
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (isLanguage(picked)) setDeskLanguage(picked);
+    if (isOffered(picked)) setDeskLanguage(picked);
     const stored = readHostToken(code);
     if (stored) {
       setHostToken(stored);
@@ -231,7 +231,7 @@ export function HostDashboard({ code }: { code: string }) {
   }, [confirmingEnd]);
 
   const desk = (node: React.ReactNode) => (
-    <LanguageProvider lang={t.lang} document>
+    <LanguageProvider lang={t.lang} written={state ? toLanguage(state.language) : t.lang} document>
       {node}
     </LanguageProvider>
   );
@@ -287,7 +287,7 @@ export function HostDashboard({ code }: { code: string }) {
         error={error}
         onError={setError}
         refresh={refresh}
-        languages={LANGUAGES}
+        languages={offeredLanguages()}
         onLanguage={chooseDeskLanguage}
       />
     );

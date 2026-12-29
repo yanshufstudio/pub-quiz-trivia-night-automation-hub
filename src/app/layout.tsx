@@ -10,7 +10,7 @@ import { LanguageProvider } from "@/i18n/react";
 import manifest from "./manifest";
 import "./globals.css";
 
-// All three faces are self-hosted from src/fonts (see the README there) so
+// All the faces are self-hosted from src/fonts (see the README there) so
 // the build never depends on Google Fonts being reachable.
 
 // The sign face: a slab serif with the weight of a painted pub sign. One
@@ -39,6 +39,32 @@ const mono = localFont({
     { path: "../fonts/ibm-plex-mono-latin-600-normal.woff2", weight: "600", style: "normal" },
   ],
   display: "swap",
+});
+
+// Hebrew letters. Limited to the Hebrew range, so a page without any never
+// downloads them; not preloaded, and with no stand-in font of their own, for
+// the same reason. globals.css lists them first: the Latin faces' stand-in is
+// Arial, which has Hebrew letters and would answer before them.
+const hebrewDisplay = localFont({
+  variable: "--font-display-hebrew",
+  src: "../fonts/suez-one-hebrew-400-normal.woff2",
+  weight: "400",
+  style: "normal",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  declarations: [{ prop: "unicode-range", value: "U+0590-05FF, U+20AA, U+FB1D-FB4F" }],
+});
+
+const hebrewBody = localFont({
+  variable: "--font-body-hebrew",
+  src: "../fonts/assistant-hebrew-wght-normal.woff2",
+  weight: "200 800",
+  style: "normal",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  declarations: [{ prop: "unicode-range", value: "U+0590-05FF, U+20AA, U+FB1D-FB4F" }],
 });
 
 export const metadata: Metadata = {
@@ -96,7 +122,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang={t.lang}
       dir={t.dir}
-      className={`${display.variable} ${body.variable} ${mono.variable} h-full antialiased`}
+      className={`${display.variable} ${body.variable} ${mono.variable} ${hebrewDisplay.variable} ${hebrewBody.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <LanguageProvider lang={t.lang}>{children}</LanguageProvider>

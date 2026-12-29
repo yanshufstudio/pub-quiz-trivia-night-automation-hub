@@ -61,7 +61,7 @@ async function rescoreQuestion(
   sessionId: string,
   roundIndex: number,
   questionIndex: number,
-  question: { answer: string; acceptableAnswers: string | null; points: number },
+  question: { answer: string; acceptableAnswers: string | null; points: number; type: string },
   tx: Prisma.TransactionClient | typeof db
 ): Promise<number> {
   const acceptable = parseOptions(question.acceptableAnswers);
@@ -72,7 +72,7 @@ async function rescoreQuestion(
 
   let changed = 0;
   for (const answer of answers) {
-    const isCorrect = isLikelyCorrect(answer.text, question.answer, acceptable);
+    const isCorrect = isLikelyCorrect(answer.text, question.answer, acceptable, question.type);
     const pointsAwarded = isCorrect ? question.points : 0;
     // Only write the rows that actually move. A reveal on a question nobody's key
     // changed should not rewrite every answer in the room.

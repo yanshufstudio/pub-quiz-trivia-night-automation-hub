@@ -24,6 +24,11 @@ const round = {
 };
 
 describe("packFileSchema", () => {
+  it("reads a blank language as none", () => {
+    const file = { format: PACK_FILE_FORMAT, version: 2, title: "T", rounds: [round] };
+    for (const language of [null, "", undefined]) expect(packFileSchema.parse({ ...file, language }).language).toBeUndefined();
+  });
+
   it("accepts a file with the envelope and keeps acceptableAnswers and options", () => {
     const result = packFileSchema.safeParse({
       format: PACK_FILE_FORMAT,
@@ -119,6 +124,7 @@ describe("toPackFile", () => {
       id: "pack1",
       title: "Pack",
       prompt: "A brief",
+      language: "en",
       createdAt: "2026-09-07T00:00:00.000Z",
       rounds: [
         {
@@ -181,6 +187,7 @@ describe("toPackFile", () => {
       id: "pack1",
       title: "Pack",
       prompt: "",
+      language: "en",
       createdAt: "2026-09-07T00:00:00.000Z",
       rounds: [
         {

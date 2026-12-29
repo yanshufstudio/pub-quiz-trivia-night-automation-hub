@@ -84,6 +84,20 @@ beforeEach(() => {
 });
 
 describe("applyVerdicts", () => {
+  it("keeps other accepted spellings through a wording fix, and drops them with a corrected answer (H1)", () => {
+    const pack = nineties();
+    for (const q of pack.rounds[0].questions) q.acceptableAnswers = ["another spelling"];
+    const [reworded, corrected, untouched] = applyVerdicts(pack, [
+      { id: "R1Q1", verdict: "fix", text: "Which group had a hit with 'Wannabe'?", reason: "wordy" },
+      { id: "R1Q2", verdict: "fix", answer: "Someone else", reason: "wrong" },
+      { id: "R1Q3", verdict: "ok", reason: "" },
+    ]).pack.rounds[0].questions;
+    expect(reworded.acceptableAnswers).toEqual(["another spelling"]);
+    expect(corrected.answer).toBe("Someone else");
+    expect(corrected.acceptableAnswers).toBeUndefined();
+    expect(untouched.acceptableAnswers).toEqual(["another spelling"]);
+  });
+
   it("keeps ok, applies a fix, removes a drop", () => {
     const out = applyVerdicts(nineties(), [
       { id: "R1Q1", verdict: "fix", reason: "English, not British-Irish", text: "Which English girl group had a hit with 'Wannabe' in 1996?" },

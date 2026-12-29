@@ -73,8 +73,8 @@
   --color-mint: var(--mint);
   --color-brass: var(--brass);
 
-  --font-sans: var(--font-body), Arial, Helvetica, sans-serif;
-  --font-serif: var(--font-display), "Rockwell Extra Bold", Georgia, serif;
+  --font-sans: var(--font-body-hebrew), var(--font-body), Arial, Helvetica, sans-serif;
+  --font-serif: var(--font-display-hebrew), var(--font-display), "Rockwell Extra Bold", Georgia, serif;
   --font-mono: var(--font-mono-plex), ui-monospace, monospace;
 }
 
