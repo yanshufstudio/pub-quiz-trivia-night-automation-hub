@@ -183,9 +183,17 @@ test("/privacy discloses the free-allowance record, and that it outlives the acc
   // not only in the retention section further up — and now says the row is
   // deleted on a delay rather than simply kept, which is what the retention
   // sweep made true.
-  await expect(page.getByText(/The one exception is the free-allowance record/i)).toBeVisible();
+  await expect(page.getByText(/The first is the free-allowance record/i)).toBeVisible();
   await expect(page.getByText(/deleted on a delay rather than with the account/i)).toBeVisible();
   await expect(page.getByText(/30 days and a day/i)).toBeVisible();
+});
+
+test("/privacy discloses the free-trial record, and that it outlives the account", async ({ page }) => {
+  await page.goto("/privacy");
+  await expect(page.getByText("A free-trial record")).toBeVisible();
+  await expect(page.locator("#deletion")).toContainText(
+    "The second is the free-trial record described above. We keep it so that deleting an account does not earn a second free trial. We remove the subscription id from it when we delete the account. The hash, the internal account id and the date stay, with no end date."
+  );
 });
 
 test("/privacy lists Upstash and what Google sign-in stores (M10)", async ({ page }) => {
