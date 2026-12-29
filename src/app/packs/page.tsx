@@ -71,7 +71,7 @@ export default async function PacksPage() {
                     className="group inline-flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2 text-sm font-semibold hover:bg-amber/10"
                   >
                     <span className="font-mono text-base tracking-[0.2em]">{game.code}</span>
-                    <span className="font-medium text-muted">{game.pack.title}</span>
+                    <span className="font-medium text-muted" dir="auto">{game.pack.title}</span>
                     <span className="text-xs font-medium uppercase tracking-wider text-muted">
                       {game.status === "LOBBY" ? t("packs.inLobby") : t("packs.inProgress")}
                     </span>
@@ -102,7 +102,9 @@ export default async function PacksPage() {
                     href={`/packs/${pack.id}`}
                     className="paper-sheet block rounded-xl border border-line p-5 transition-colors hover:border-amber/50"
                   >
-                    <h2 className="font-serif text-lg font-semibold">{pack.title}</h2>
+                    <h2 className="font-serif text-lg font-semibold">
+                      <span dir="auto">{pack.title}</span>
+                    </h2>
                     <p className="mt-2 text-sm text-muted">
                       {t("common.rounds", { count: pack.rounds.length })} · {t("common.questions", { count: questionCount })}
                     </p>

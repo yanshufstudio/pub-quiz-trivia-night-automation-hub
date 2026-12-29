@@ -43,6 +43,12 @@ export default function PrivacyPage() {
             subscriptions are not counted here at all.
           </li>
           <li>
+            <span className="font-medium text-foreground">A free-trial record</span> — made when a Pro
+            free trial starts, so that each mailbox gets one trial. It holds the same kind of hash of
+            your email address, an internal id for your account, the subscription id and the date the
+            record was made.
+          </li>
+          <li>
             <span className="font-medium text-foreground">Your sign-in code</span> — the six digits we
             email you, and the link in the same email that carries them. We keep the code hashed, not
             in the clear, and it stops working once you use it or 15 minutes after we send it,
@@ -236,8 +242,8 @@ export default function PrivacyPage() {
           from the address you signed in with. We delete your account, quiz packs and game data —
           including any uploaded images, your sign-in sessions, the subscription ids and status we
           hold, and the email address and name on the account — from our live database within 30
-          days. The one exception is the free-allowance record described above, which holds a
-          hash rather than an address and is deleted on a delay rather than with the account:
+          days. There are two exceptions. The first is the free-allowance record described above,
+          which holds a hash rather than an address and is deleted on a delay rather than with the account:
           clearing it immediately would turn &ldquo;delete my account&rdquo; into a way to collect
           free packs indefinitely. It goes once its 30 days are over and no account uses that
           mailbox, which a daily job checks. Encrypted backups kept by our database provider are overwritten on their normal
@@ -247,6 +253,11 @@ export default function PrivacyPage() {
             refund policy
           </Link>{" "}
           for how to reach them.
+        </LegalText>
+        <LegalText>
+          The second is the free-trial record described above. We keep it so that deleting an account
+          does not earn a second free trial. We remove the subscription id from it when we delete the
+          account. The hash, the internal account id and the date stay, with no end date.
         </LegalText>
         <LegalText>
           If your account has an active Pro subscription, we cancel it at Paddle before we delete the

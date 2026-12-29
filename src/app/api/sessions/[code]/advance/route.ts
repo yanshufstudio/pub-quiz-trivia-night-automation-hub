@@ -247,7 +247,7 @@ async function advanceRound(
     new Date()
   );
   if (!plan.ok) {
-    return NextResponse.json({ error: plan.error }, { status: 409 });
+    return NextResponse.json({ error: plan.error, code: plan.code }, { status: 409 });
   }
 
   const { count } = await db.session.updateMany({ where: { id: session.id, ...plan.pin }, data: plan.data });

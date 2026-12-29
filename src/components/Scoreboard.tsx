@@ -1,5 +1,6 @@
 "use client";
 
+import { WrittenText } from "@/components/QuestionText";
 import { useT } from "@/i18n/react";
 import type { ScoreboardRow } from "@/lib/api-types";
 import { rankOf } from "@/lib/scoreboard-summary";
@@ -47,9 +48,7 @@ export function Scoreboard({
               >
                 {rankOf(rows, row.teamId)}
               </span>
-              <span dir="auto" className="truncate font-medium">
-                {row.name}
-              </span>
+              <WrittenText text={row.name} className="truncate font-medium" />
             </span>
             <span className="shrink-0 tabular-nums font-semibold">{row.score}</span>
           </li>
