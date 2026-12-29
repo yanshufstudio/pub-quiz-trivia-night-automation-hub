@@ -88,8 +88,8 @@ async function main() {
     BETTER_AUTH_SECRET: "screenshots-script-secret-not-used-anywhere-else",
     BETTER_AUTH_URL: BASE_URL,
   };
-  log("running prisma migrate deploy against a throwaway screenshots.db");
-  execSync("npx prisma migrate deploy", { cwd: ROOT, env: dbEnv, stdio: "inherit" });
+  log("applying migrations to a throwaway screenshots.db");
+  execSync("npm run db:deploy", { cwd: ROOT, env: dbEnv, stdio: "inherit" });
 
   // --- start a dedicated dev server ---
   log(`starting next dev on port ${PORT}`);

@@ -178,8 +178,12 @@ export async function applySubscriptionEvent(event: SubscriptionEvent): Promise<
     // Two deliveries of one event racing past the duplicate check: the second
     // insert hits the primary key and its whole transaction rolls back. Only
     // call it a duplicate if the event row really is there now — any other
-    // unique violation is a real failure and must surface as a 500.
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+    // unique violation is a real failure and must surface as a 500. Turso's
+    // remote client drops the SQLite code, so there it arrives as P2039.
+    if (
+      err instanceof Prisma.PrismaClientKnownRequestError &&
+      (err.code === "P2002" || (err.code === "P2039" && /UNIQUE constraint failed/i.test(err.message)))
+    ) {
       if (await db.paddleEvent.findUnique({ where: { eventId: event.eventId } })) return "duplicate";
     }
     throw err;
