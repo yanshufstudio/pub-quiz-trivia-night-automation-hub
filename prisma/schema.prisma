@@ -130,8 +130,8 @@ model Session {
   // this is a second, weaker claim that lets the creator who started a game
   // reopen its desk without the key — the key lives in one browser's local
   // storage, so losing that browser used to mean losing the desk mid-night.
-  // onDelete: SetNull rather than Cascade: deleting an account must not delete
-  // the games it ran, or a pub's scoreboard would vanish with it.
+  // SetNull, but a deletion request does remove the account's games, as
+  // /privacy promises: scripts/delete-account.ts deletes them itself.
   creator                 Creator?  @relation(fields: [creatorId], references: [id], onDelete: SetNull)
   creatorId               String?
 
