@@ -52,7 +52,7 @@ export const POSTAL_ADDRESS: readonly string[] = ["Yanshuf Studio", "PO Box 1214
  * truth. It lives here rather than in `LegalPage.tsx` so `sitemap.ts` can
  * read it without importing a React component for a string.
  */
-export const LEGAL_LAST_UPDATED = "2026-11-01";
+export const LEGAL_LAST_UPDATED = "2026-12-29";
 
 /** The same date as the pages show it, month spelt out ("1 November 2026"),
  * which reads one way only whichever order a visitor writes dates in. */
