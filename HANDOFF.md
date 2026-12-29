@@ -757,11 +757,9 @@ against `master` `80ca6fd` and PR #4 `d16a99f` — both SHAs have moved since.*
   inert, but production data and sandbox billing ids are now mixed in one
   table. Decide (delete, or leave and document) before the live cutover.
 
-- **`npm audit`** — still 3 high, all one dev-only chain:
-  `prisma@6.19.3` → `@prisma/config@6.19.3` → `deepmerge-ts@7.1.5`
-  (GHSA-ggr8-5vv4-36mx, fixed in `deepmerge-ts@8`). The only fix npm offers
-  is `--force` down to `prisma@6.12.0`, which it flags as breaking, so this
-  stays open rather than being worth taking.
+- **`overrides` in `package.json`**: `prisma@7.10.1` pins vulnerable `effect`
+  and `mysql2` versions, so both are lifted there. Drop each one when Prisma's
+  own pin moves past it (`npm audit` stays clean without it).
 
 ## Media support — scoped 2026-09-13, phase 1 built the same day
 
@@ -1069,7 +1067,7 @@ New in the 2026-09-15 sessions (recovered from `claude/zen-feynman-xtoljd`,
 which was never merged):
 
 - **`prisma generate` runs only in `build`, never on `install`**
-  (`package.json`: `"build": "prisma generate && prisma migrate deploy &&
+  (`package.json`: `"build": "prisma generate && npm run db:deploy &&
   next build"`, no `postinstall`). A fresh checkout of `claude/paddle-pro-3a`
   therefore gives ~17 bogus integration failures and 8 tsc errors
   (`Property 'paddleEvent' does not exist`) until you run `npx prisma
@@ -1099,12 +1097,9 @@ New in the second 2026-09-13 session:
   `data:` URI, so the assertion has to be "no *network* fetch" — serve
   `data:` through, throw on everything else. See
   `src/test/pdf-media-offline.integration.test.ts`.
-- **`prisma migrate diff` cannot use a shadow database here.** With the
-  libSQL adapter in `prisma.config.ts` both `--shadow-database-url` and
-  `--from-migrations` fail (`SQLITE_ERROR: no such table`). To generate a
-  migration: diff **datamodel to datamodel** (`git show HEAD:prisma/schema.prisma`
-  against the working copy, both via `--from-schema-datamodel` /
-  `--to-schema-datamodel`), write the SQL by hand into
+- **To write a migration**, start from `npx prisma migrate diff
+  --from-migrations prisma/migrations --to-schema prisma/schema.prisma
+  --script`, write the SQL by hand into
   `prisma/migrations/<stamp>_<name>/migration.sql`, then apply it to a
   throwaway `DATABASE_URL=file:...` and read `sqlite_master` back.
 - **`*.vercel.app` is blocked by the sandbox egress proxy** — both `curl`
@@ -1151,7 +1146,7 @@ Still true from before:
   secret here was added `--sensitive`, and `vercel env pull` writes a
   placeholder. Anything needing a real generation runs against a deployment.
 - **Local `.env` `DATABASE_URL` resolves against the process cwd.** If `/packs`
-  500s with `no such table`, run `npx prisma migrate deploy`.
+  500s with `no such table`, run `npm run db:deploy`.
 - **`vercel ls` prints its table to stderr** — use `2>&1`, not `2>/dev/null`.
 - **`vercel logs <url>` streams only from the moment it starts** — open it
   before firing the request you want to see fail.

@@ -177,3 +177,13 @@ test("/pricing says what the card statement will show (M11)", async ({ page }) =
   await expect(page.getByText(/reseller and merchant of record/i)).toBeVisible();
   await expect(page.getByText(/receipts come from Paddle on behalf of Yanshuf Studio/i)).toBeVisible();
 });
+
+test("/pricing lines up the two cards' main buttons, same size", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/pricing");
+  const free = (await page.getByRole("link", { name: "Write a quiz" }).boundingBox())!;
+  const pro = (await page.getByRole("link", { name: "Sign in to subscribe" }).boundingBox())!;
+  expect(Math.abs(free.y - pro.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(free.width - pro.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(free.height - pro.height)).toBeLessThanOrEqual(1);
+});

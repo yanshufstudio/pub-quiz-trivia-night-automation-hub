@@ -1,7 +1,6 @@
 import type { SVGProps } from "react";
 
-// Small shared line-art marks in the same weight/style as the home page's
-// icon set, so a "next" or "back" affordance never falls back to a plain
+// Small shared line-art marks in one weight and style, so a "next" or "back" affordance never falls back to a plain
 // arrow glyph.
 
 /** Both arrows point the other way on a right-to-left page. */
