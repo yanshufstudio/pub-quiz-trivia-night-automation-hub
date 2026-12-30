@@ -1,3 +1,5 @@
+Nothing merges into this repository without the owner's explicit go-ahead.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
