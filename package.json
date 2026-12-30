@@ -65,7 +65,7 @@
   "allowScripts": {
     "@prisma/engines": false,
     "esbuild": false,
-    "prisma": false,
+    "prisma": true,
     "unrs-resolver": false
   }
 }
